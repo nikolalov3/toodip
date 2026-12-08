@@ -3,35 +3,37 @@ import type { Metadata } from "next";
 
 import { Field, PageHeader, Panel, PanelHeader } from "@/components/common/surfaces";
 import { requireSession } from "@/lib/auth/session";
-import { formatDate } from "@/lib/format";
-import { roleLabels } from "@/lib/labels";
+import { fill, formatPanelDate, WORKSPACE_CONTENT, type WorkspaceContent } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getRepository } from "@/lib/repositories";
 import type { MemberRole } from "@/types/domain";
 
-export const metadata: Metadata = { title: "Team" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: WORKSPACE_CONTENT[await getPanelLang()].team.metaTitle };
+}
 
 const PERMISSIONS: Array<{
-  capability: string;
+  capability: keyof WorkspaceContent["team"]["capabilities"];
   roles: Record<MemberRole, boolean>;
 }> = [
   {
-    capability: "See measurements, reports and website stats",
+    capability: "see",
     roles: { platform_admin: true, tenant_admin: true, tenant_member: true },
   },
   {
-    capability: "Run measurements and edit the question set",
+    capability: "run",
     roles: { platform_admin: true, tenant_admin: true, tenant_member: false },
   },
   {
-    capability: "Change the business profile and workspace settings",
+    capability: "profile",
     roles: { platform_admin: true, tenant_admin: true, tenant_member: false },
   },
   {
-    capability: "Change the plan and manage billing",
+    capability: "billing",
     roles: { platform_admin: true, tenant_admin: true, tenant_member: false },
   },
   {
-    capability: "Open every client workspace",
+    capability: "allClients",
     roles: { platform_admin: true, tenant_admin: false, tenant_member: false },
   },
 ];
@@ -39,38 +41,42 @@ const PERMISSIONS: Array<{
 export default async function TeamPage() {
   const session = await requireSession();
   const repo = await getRepository();
-  const [members, tenant] = await Promise.all([
+  const [members, tenant, lang] = await Promise.all([
     repo.listMembers(),
     repo.getTenant(),
+    getPanelLang(),
   ]);
+  const t = WORKSPACE_CONTENT[lang];
+  const c = t.team;
+  const roleLabels = t.common.roles;
 
   return (
     <>
       <PageHeader
-        title="Team"
-        description={`Who can do what inside ${tenant.name}. Roles map one to one onto the row level security policies in the database schema.`}
+        title={c.title}
+        description={fill(c.description, { tenant: tenant.name })}
       />
 
       <div className="flex flex-col gap-4">
         <Panel className="overflow-hidden">
           <PanelHeader
-            title="Members"
-            description="Everyone with access to this workspace and their role."
+            title={c.membersTitle}
+            description={c.membersDescription}
           />
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border text-left">
                 <th className="px-4 py-2 text-xs font-medium text-muted-foreground">
-                  Name
+                  {c.colName}
                 </th>
                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground">
-                  Role
+                  {c.colRole}
                 </th>
                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground">
-                  Job title
+                  {c.colJobTitle}
                 </th>
                 <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground">
-                  Joined
+                  {c.colJoined}
                 </th>
               </tr>
             </thead>
@@ -90,7 +96,7 @@ export default async function TeamPage() {
                           {member.fullName}
                           {member.userId === session.userId && (
                             <span className="ml-2 text-xs text-muted-foreground">
-                              you
+                              {c.you}
                             </span>
                           )}
                         </p>
@@ -107,10 +113,10 @@ export default async function TeamPage() {
                     </span>
                   </td>
                   <td className="px-3 py-3 text-muted-foreground">
-                    {member.jobTitle ?? "not set"}
+                    {member.jobTitle ?? c.notSet}
                   </td>
                   <td className="px-4 py-3 text-right text-xs text-muted-foreground">
-                    {formatDate(member.joinedAt)}
+                    {formatPanelDate(member.joinedAt, lang)}
                   </td>
                 </tr>
               ))}
@@ -120,14 +126,14 @@ export default async function TeamPage() {
 
         <Panel className="overflow-hidden">
           <PanelHeader
-            title="Permissions"
-            description="What each role can do. Enforced in the services layer and by row level security in the database."
+            title={c.permissionsTitle}
+            description={c.permissionsDescription}
           />
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border text-left">
                 <th className="px-4 py-2 text-xs font-medium text-muted-foreground">
-                  Capability
+                  {c.colCapability}
                 </th>
                 {(
                   ["tenant_member", "tenant_admin", "platform_admin"] as MemberRole[]
@@ -147,7 +153,7 @@ export default async function TeamPage() {
                   key={permission.capability}
                   className="border-b border-border/70 last:border-b-0"
                 >
-                  <td className="px-4 py-2.5">{permission.capability}</td>
+                  <td className="px-4 py-2.5">{c.capabilities[permission.capability]}</td>
                   {(
                     [
                       "tenant_member",
@@ -163,7 +169,7 @@ export default async function TeamPage() {
                             : "text-muted-foreground"
                         }
                       >
-                        {permission.roles[role] ? "Yes" : "No"}
+                        {permission.roles[role] ? c.yes : c.no}
                       </span>
                     </td>
                   ))}
@@ -174,12 +180,12 @@ export default async function TeamPage() {
         </Panel>
 
         <Panel>
-          <PanelHeader title="Workspace" />
+          <PanelHeader title={c.workspaceTitle} />
           <dl className="grid gap-4 p-4 sm:grid-cols-4">
-            <Field label="Name">{tenant.name}</Field>
-            <Field label="Slug">{tenant.slug}</Field>
-            <Field label="Plan">{tenant.plan}</Field>
-            <Field label="Created">{formatDate(tenant.createdAt)}</Field>
+            <Field label={c.fieldName}>{tenant.name}</Field>
+            <Field label={c.fieldSlug}>{tenant.slug}</Field>
+            <Field label={c.fieldPlan}>{tenant.plan}</Field>
+            <Field label={c.fieldCreated}>{formatPanelDate(tenant.createdAt, lang)}</Field>
           </dl>
         </Panel>
       </div>

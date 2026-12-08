@@ -6,6 +6,8 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { ACTIVE_TENANT_COOKIE, requireSession } from "@/lib/auth/session";
+import { WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getUserClient } from "@/lib/supabase/server";
 
 export interface AuthResult {
@@ -92,15 +94,22 @@ export async function changePasswordAction(
   formData: FormData,
 ): Promise<AuthResult> {
   await requireSession();
+  const m = WORKSPACE_CONTENT[await getPanelLang()].actions.account;
 
   const parsed = passwordSchema.safeParse({
     password: formData.get("password"),
     confirm: formData.get("confirm"),
   });
   if (!parsed.success) {
+    // The schema's own messages are English; pick the panel's by the field.
+    const issue = parsed.error.issues[0];
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? "Check the form.",
+      message: !issue
+        ? m.checkForm
+        : issue.path[0] === "password"
+          ? m.passwordTooShort
+          : m.passwordMismatch,
     };
   }
 
@@ -110,7 +119,7 @@ export async function changePasswordAction(
   });
   if (error) return { ok: false, message: error.message };
 
-  return { ok: true, message: "Password changed. It applies from now on." };
+  return { ok: true, message: m.passwordChanged };
 }
 
 const profileSchema = z.object({
@@ -122,12 +131,10 @@ export async function updateOwnProfileAction(
   formData: FormData,
 ): Promise<AuthResult> {
   const session = await requireSession();
+  const m = WORKSPACE_CONTENT[await getPanelLang()].actions.account;
   const parsed = profileSchema.safeParse({ fullName: formData.get("fullName") });
   if (!parsed.success) {
-    return {
-      ok: false,
-      message: parsed.error.issues[0]?.message ?? "Check the form.",
-    };
+    return { ok: false, message: parsed.error.issues[0] ? m.nameMissing : m.checkForm };
   }
 
   const initials =
@@ -146,5 +153,5 @@ export async function updateOwnProfileAction(
   if (error) return { ok: false, message: error.message };
 
   revalidatePath("/", "layout");
-  return { ok: true, message: "Name updated." };
+  return { ok: true, message: m.nameUpdated };
 }

@@ -4,9 +4,13 @@ import { PageHeader } from "@/components/common/surfaces";
 import { Card, QHead } from "@/components/stats/blocks";
 import { CopyBlock } from "@/components/stats/copy-block";
 import { LinkSiteForm } from "@/components/stats/link-site-form";
+import { WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getStatsSite } from "@/services/stats";
 
-export const metadata: Metadata = { title: "Install" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: WORKSPACE_CONTENT[await getPanelLang()].install.metaTitle };
+}
 
 const BOT_ENDPOINT = "https://stats.toodip.com/api/bot";
 
@@ -46,57 +50,60 @@ function botCurl(siteId: string): string {
 }
 
 export default async function InstallPage() {
-  const site = await getStatsSite();
+  const [site, lang] = await Promise.all([getStatsSite(), getPanelLang()]);
+  const t = WORKSPACE_CONTENT[lang];
+  const c = t.install;
+  const hintLabel = t.common.hintLabel;
   const snippet = site
     ? `<script defer src="https://stats.toodip.com/s.js" data-id="${site.id}"></script>`
     : "";
   return (
     <>
-      <PageHeader title="Install" description="The code to paste into the website." />
+      <PageHeader title={c.title} description={c.description} />
       {!site ? (
         <>
-          <QHead step={1} title="Which website are we measuring?" sub="Enter the address. If the site already existed in stats, its data is linked." />
+          <QHead step={1} title={c.linkTitle} sub={c.linkSub} />
           <Card>
-            <LinkSiteForm />
+            <LinkSiteForm labels={c.linkForm} />
           </Card>
         </>
       ) : (
         <>
-          <QHead step={1} title="Tracker" sub="Paste right before </head>." hint="Counts people and conversions. AI crawlers are counted on the server, see step 3." />
+          <QHead step={1} title={c.trackerTitle} sub={c.trackerSub} hint={c.trackerHint} hintLabel={hintLabel} />
           <Card>
-            <CopyBlock text={snippet} />
+            <CopyBlock text={snippet} labels={c.copyBlock} />
           </Card>
-          <QHead step={2} title="Custom events (optional)" sub="A button with the data-toodip attribute, or a call from code." />
+          <QHead step={2} title={c.eventsTitle} sub={c.eventsSub} />
           <Card>
-            <CopyBlock text={`<a href="/book" data-toodip="reservation">Book a table</a>\n\n<script>window.toodip && window.toodip('reservation');</script>`} />
+            <CopyBlock
+              text={`<a href="/book" data-toodip="reservation">${c.eventsExampleLink}</a>\n\n<script>window.toodip && window.toodip('reservation');</script>`}
+              labels={c.copyBlock}
+            />
             <p className="mt-3 text-[13px] text-muted-foreground">
-              Names starting with <code>see_</code> count as engagement (section reached), not as conversions.
+              {c.eventsNoteBefore} <code>see_</code> {c.eventsNoteAfter}
             </p>
           </Card>
           <QHead
             step={3}
-            title="AI crawlers (optional)"
-            sub="A small server-side hook, added by whoever maintains the site. It feeds the AI Bots page."
-            hint="GPTBot, ClaudeBot, PerplexityBot and the others do not run page scripts, so the tracker in step 1 never sees them. The server has to report them."
+            title={c.botsTitle}
+            sub={c.botsSub}
+            hint={c.botsHint}
+            hintLabel={hintLabel}
           />
           <Card>
             <p className="text-[13px] text-muted-foreground">
-              When a request&apos;s User-Agent matches an AI crawler, the server sends one POST with JSON{" "}
-              <code>{`{"id":"<site id>","bot":"<matched name>","path":"<request path>"}`}</code> to{" "}
-              <code>{BOT_ENDPOINT}</code>. The endpoint answers 204 and needs no key; a failed report can be
-              ignored. On Vercel with Next.js, this file does it:
+              {c.botsP1a} <code>{c.botsPayload}</code> {c.botsP1b} <code>{BOT_ENDPOINT}</code>
+              {c.botsP1c}
             </p>
             <div className="mt-3">
-              <CopyBlock text={botMiddleware(site.id)} />
+              <CopyBlock text={botMiddleware(site.id)} labels={c.copyBlock} />
             </div>
             <p className="mt-4 text-[13px] text-muted-foreground">
-              Other stacks: do the same in whatever runs before the page is served (an Express or Fastify
-              middleware, a PHP or WordPress hook, an Nginx or Cloudflare Worker rule). Match the User-Agent
-              header against the bot names above and send the same JSON from the server, one request per
-              matched hit. The id for this site is <code>{site.id}</code>. This is the whole payload:
+              {c.botsP2a} <code>{site.id}</code>
+              {c.botsP2b}
             </p>
             <div className="mt-3">
-              <CopyBlock text={botCurl(site.id)} />
+              <CopyBlock text={botCurl(site.id)} labels={c.copyBlock} />
             </div>
           </Card>
         </>

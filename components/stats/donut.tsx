@@ -34,6 +34,7 @@ export function Donut({
   center,
   centerLabel,
   restLabel = "Rest",
+  youLabel = "You",
   maxSlices = 8,
   size = 184,
   className,
@@ -42,6 +43,8 @@ export function Donut({
   center: string;
   centerLabel?: string;
   restLabel?: string;
+  /** Badge on the venue's own slice. */
+  youLabel?: string;
   maxSlices?: number;
   size?: number;
   className?: string;
@@ -114,7 +117,7 @@ export function Donut({
               {s.label}
               {s.own && (
                 <span className="ml-2 rounded-md border border-brand/40 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-brand">
-                  You
+                  {youLabel}
                 </span>
               )}
             </span>

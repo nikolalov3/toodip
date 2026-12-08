@@ -10,6 +10,7 @@ import { ProgressStrip, visibilityTabs } from "@/components/visibility/frame";
 import { TabIntro } from "@/components/visibility/tab-intro";
 import { requireBusinessProfile } from "@/lib/auth/workspace";
 import { PLANS } from "@/lib/billing";
+import { methodLabel, periodName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
 import { PANEL_DICTS } from "@/lib/panel-i18n";
 import { getPanelLang } from "@/lib/panel-lang";
 import { getBillingSnapshot } from "@/services/billing";
@@ -60,17 +61,27 @@ export default async function VisibilityLayout({ children }: { children: ReactNo
   // The default overview only feeds the switcher and the progress note; the
   // ledger behind it is read once per request and shared with the view.
   const overview = await getVisibilityOverview();
+  // The switcher is a client component: it gets the method and period already in the panel language.
+  const series = overview.series.map((s) => ({
+    ...s,
+    label: methodLabel(lang, s.label),
+    latest: { ...s.latest, label: periodName(lang, s.latest.period, s.latest.label) },
+  }));
 
   return (
     <>
       {header}
       <Suspense fallback={<div className="mb-6 h-[41px] border-b border-border" />}>
-        <PageTabs tabs={visibilityTabs(dict)} keep={["series", "period"]} label="AI Visibility views" />
+        <PageTabs tabs={visibilityTabs(dict)} keep={["series", "period"]} label={dict.visibility.title} />
       </Suspense>
       <TabIntro intros={dict.visibility.intros} />
-      {overview.inProgress && <ProgressStrip progress={overview.inProgress} />}
+      {overview.inProgress && <ProgressStrip progress={overview.inProgress} lang={lang} />}
       <Suspense fallback={null}>
-        <SeriesSwitcher series={overview.series} defaultId={overview.current?.seriesId ?? null} />
+        <SeriesSwitcher
+          series={series}
+          defaultId={overview.current?.seriesId ?? null}
+          copy={VISIBILITY_CONTENT[lang].panel.switcher}
+        />
       </Suspense>
       {children}
     </>

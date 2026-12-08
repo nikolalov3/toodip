@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { signOutAction, switchWorkspaceAction } from "@/app/actions/session";
 import type { WorkspaceSummary } from "@/lib/auth/session";
+import type { UserMenuCopy } from "@/lib/i18n/workspace-content";
 import { roleLabels } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { MemberRole } from "@/types/domain";
@@ -17,6 +18,14 @@ import type { MemberRole } from "@/types/domain";
  * A profile menu needs a button, a panel and click-outside; it gets exactly
  * that and nothing that can loop.
  */
+
+const DEFAULT_LABELS: UserMenuCopy = {
+  account: "Account and password",
+  workspace: "Workspace",
+  nowWorkingIn: "Now working in {name}",
+  signOut: "Sign out",
+  roles: roleLabels,
+};
 
 const itemClass =
   "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
@@ -29,6 +38,7 @@ export function UserMenu({
   workspaces,
   activeWorkspaceId,
   canSwitchWorkspace,
+  labels = DEFAULT_LABELS,
 }: {
   fullName: string;
   email: string;
@@ -37,6 +47,8 @@ export function UserMenu({
   workspaces: WorkspaceSummary[];
   activeWorkspaceId: string;
   canSwitchWorkspace: boolean;
+  /** Menu copy in the panel language. */
+  labels?: UserMenuCopy;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -78,7 +90,7 @@ export function UserMenu({
             {fullName}
           </span>
           <span className="block truncate text-[11px] leading-tight text-muted-foreground">
-            {roleLabels[role]}
+            {labels.roles[role]}
           </span>
         </span>
         <ChevronsUpDown className="size-3.5 text-muted-foreground" />
@@ -102,7 +114,7 @@ export function UserMenu({
             onClick={() => setOpen(false)}
           >
             <UserCog />
-            Account and password
+            {labels.account}
           </Link>
 
           {showWorkspaces && (
@@ -110,7 +122,7 @@ export function UserMenu({
               <div className="-mx-1 my-1 h-px bg-border" />
               <p className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 <Building2 className="size-3" />
-                Workspace
+                {labels.workspace}
               </p>
               {workspaces.map((workspace) => (
                 <button
@@ -123,7 +135,7 @@ export function UserMenu({
                     startTransition(async () => {
                       await switchWorkspaceAction(workspace.id);
                       setOpen(false);
-                      toast.success(`Now working in ${workspace.name}`);
+                      toast.success(labels.nowWorkingIn.replace("{name}", workspace.name));
                     })
                   }
                 >
@@ -142,7 +154,7 @@ export function UserMenu({
             onClick={() => startTransition(() => void signOutAction())}
           >
             <LogOut />
-            Sign out
+            {labels.signOut}
           </button>
         </div>
       )}

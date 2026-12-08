@@ -1,10 +1,17 @@
 import { ASSISTANT_COLOR, AssistantTag, Chip, MiniBar, pct } from "@/components/panel/ui";
+import type { AssistantMatrixCopy } from "@/lib/i18n/visibility-content";
 import { cn } from "@/lib/utils";
 import type { AssistantComparison, ComparisonCell } from "@/services/visibility";
 
 function rate(cell: ComparisonCell): number {
   return cell.runs > 0 ? cell.own / cell.runs : 0;
 }
+
+const ENGLISH: AssistantMatrixCopy = {
+  notAsked: "not asked",
+  only: "only {name}",
+  onlyTitle: "Asked at least three times on each, and the rates are half apart or more.",
+};
 
 /** A gap worth a flag: both asked at least three times and the rates half apart. */
 function split(cells: ComparisonCell[]): number | null {
@@ -25,11 +32,14 @@ export function AssistantMatrix({
   rows,
   rowLabel,
   dense,
+  copy = ENGLISH,
 }: {
   comparison: AssistantComparison;
   rows: Array<{ name: string; note?: string; cells: ComparisonCell[] }>;
   rowLabel: string;
   dense?: boolean;
+  /** Words in the page language: VISIBILITY_CONTENT[lang].panel.matrix. */
+  copy?: AssistantMatrixCopy;
 }) {
   const cols = comparison.columns;
   return (
@@ -59,7 +69,7 @@ export function AssistantMatrix({
                 {row.cells.map((cell, index) => (
                   <td key={cols[index].seriesId} className={cn("px-3 align-middle", dense ? "py-2" : "py-3")}>
                     {cell.runs === 0 ? (
-                      <span className="text-[12.5px] text-muted-foreground">not asked</span>
+                      <span className="text-[12.5px] text-muted-foreground">{copy.notAsked}</span>
                     ) : (
                       <span className="flex items-center gap-2.5">
                         <MiniBar value={rate(cell)} color={ASSISTANT_COLOR[cols[index].platform]} className="w-16 shrink-0" />
@@ -72,8 +82,8 @@ export function AssistantMatrix({
                 ))}
                 <td className="px-3 text-right align-middle">
                   {winner !== null && (
-                    <Chip className="bg-caution-soft text-caution" title="Asked at least three times on each, and the rates are half apart or more.">
-                      only {cols[winner].assistant.replace(/ AI$/, "")}
+                    <Chip className="bg-caution-soft text-caution" title={copy.onlyTitle}>
+                      {copy.only.replace("{name}", cols[winner].assistant.replace(/ AI$/, ""))}
                     </Chip>
                   )}
                 </td>

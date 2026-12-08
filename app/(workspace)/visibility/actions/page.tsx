@@ -4,49 +4,45 @@ import { Chip, Delta, pct, SectionHead, Surface } from "@/components/panel/ui";
 import { LoadError, MeasurementLine, NoMeasurements } from "@/components/visibility/frame";
 import { LogChangeForm } from "@/components/visibility/log-change-form";
 import { PlanCard } from "@/components/visibility/plan-card";
-import { formatDate } from "@/lib/format";
+import { formatDay, periodName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { loadVisibilityPage, type PageSearchParams } from "@/services/visibility-page";
 
-export const metadata: Metadata = { title: "Actions · AI Visibility" };
-
-const KIND_LABELS: Record<string, string> = {
-  record_update: "Google record",
-  review_reply: "Review reply",
-  site_change: "Website",
-  guide_entry: "Guide entry",
-  social_post: "Social",
-  other: "Other",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: VISIBILITY_CONTENT[await getPanelLang()].meta.actions };
+}
 
 export default async function ActionsPage({ searchParams }: { searchParams: PageSearchParams }) {
-  const { overview, profile, query, canMeasure } = await loadVisibilityPage(searchParams);
-  if (overview.error) return <LoadError message={overview.error} />;
-  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} />;
+  const [{ overview, profile, query, canMeasure }, lang] = await Promise.all([loadVisibilityPage(searchParams), getPanelLang()]);
+  if (overview.error) return <LoadError message={overview.error} lang={lang} />;
+  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} lang={lang} />;
+  const t = VISIBILITY_CONTENT[lang].actionsPage;
+  const KIND_LABELS: Record<string, string> = t.kinds;
 
   return (
     <>
-      <MeasurementLine overview={overview} profile={profile} />
+      <MeasurementLine overview={overview} profile={profile} lang={lang} />
 
       <SectionHead
-        title="What to do, most answers at stake first"
-        sub="Every item is derived from the measurement: the numbers that produced it are next to it, and the evidence is one click away."
-        hint="Ordered by the answers a move would touch, weighted by how winnable it is: a question that already names you sometimes is cheaper to win than a type you are absent from."
+        title={t.title}
+        sub={t.sub}
+        hint={t.hint}
         className="mt-0"
       />
-      <PlanCard actions={overview.actions} categoryRuns={overview.current.categoryRuns} query={query} />
+      <PlanCard actions={overview.actions} categoryRuns={overview.current.categoryRuns} query={query} lang={lang} />
 
       <SectionHead
         id="changes"
-        title="What have you changed, and did it work?"
-        sub="Log every fix with its date. The next report puts the score before and after it side by side, measured the same way."
-        hint="Before = the last measurement finished before the change. After = the first measurement started after it. Only measurements of the assistant on this page count, so the two numbers are comparable."
+        title={t.changesTitle}
+        sub={t.changesSub}
+        hint={t.changesHint}
       />
       <Surface className="overflow-hidden">
         <div className="border-b border-border">
-          <LogChangeForm />
+          <LogChangeForm copy={VISIBILITY_CONTENT[lang].logChange} />
         </div>
         {overview.interventions.length === 0 ? (
-          <p className="px-5 py-6 text-center text-[13.5px] text-muted-foreground">Nothing logged yet. The first change you log starts the record.</p>
+          <p className="px-5 py-6 text-center text-[13.5px] text-muted-foreground">{t.empty}</p>
         ) : (
           <ul className="divide-y divide-border/60">
             {overview.interventions.map((item) => {
@@ -56,25 +52,25 @@ export default async function ActionsPage({ searchParams }: { searchParams: Page
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
                       <Chip className="bg-muted text-foreground">{KIND_LABELS[item.kind] ?? item.kind}</Chip>
-                      <span>{formatDate(`${item.performedOn}T00:00:00.000Z`)}</span>
+                      <span>{formatDay(lang, `${item.performedOn}T00:00:00.000Z`)}</span>
                     </div>
                     <p className="mt-1.5 text-[14px] leading-relaxed">{item.description}</p>
                   </div>
                   <div className="shrink-0 text-[12.5px] text-muted-foreground sm:text-right">
                     {item.before ? (
                       <p>
-                        before <span className="text-numeric font-semibold text-foreground">{pct(item.before.score)}</span> <span className="text-[12px]">({item.before.label})</span>
+                        {t.before} <span className="text-numeric font-semibold text-foreground">{pct(item.before.score)}</span> <span className="text-[12px]">({periodName(lang, item.before.period, item.before.label)})</span>
                       </p>
                     ) : (
-                      <p>no comparable measurement before</p>
+                      <p>{t.noBefore}</p>
                     )}
                     {item.after ? (
                       <p className="mt-0.5">
-                        after <span className="text-numeric font-semibold text-foreground">{pct(item.after.score)}</span> <span className="text-[12px]">({item.after.label})</span>
-                        {delta !== null && <Delta value={delta} className="ml-2" />}
+                        {t.after} <span className="text-numeric font-semibold text-foreground">{pct(item.after.score)}</span> <span className="text-[12px]">({periodName(lang, item.after.period, item.after.label)})</span>
+                        {delta !== null && <Delta value={delta} unit={VISIBILITY_CONTENT[lang].panel.pts} className="ml-2" />}
                       </p>
                     ) : (
-                      <p className="mt-0.5">not measured since</p>
+                      <p className="mt-0.5">{t.notSince}</p>
                     )}
                   </div>
                 </li>
@@ -84,7 +80,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Page
         )}
       </Surface>
       <p className="mt-2 text-[12.5px] text-muted-foreground">
-        A score after a change is one measurement. Whether the difference is more than chance is on the Summary tab, next to the trend.
+        {t.footer}
       </p>
     </>
   );

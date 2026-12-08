@@ -4,6 +4,24 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 
 import type { TrendPoint } from "@/services/stats";
 
+export interface TrendChartLabels {
+  /** {n} days, {total} views, {ai} from AI. */
+  ariaLabel: string;
+  views: string;
+  fromAi: string;
+  rest: string;
+  tapHint: string;
+}
+
+const DEFAULT_LABELS: TrendChartLabels = {
+  ariaLabel:
+    "Page views per day, last {n} days: {total} in total, {ai} from AI assistants. Focus the chart and use the arrow keys to read each day.",
+  views: "Views",
+  fromAi: "from AI",
+  rest: "rest",
+  tapHint: "Tap or hover a day for the numbers",
+};
+
 /**
  * Page views per day as two lines, AI-sourced in the brand colour over the
  * rest in grey. The chart is drawn at the width of its box (measured, so
@@ -11,7 +29,13 @@ import type { TrendPoint } from "@/services/stats";
  * per-day readout works with a mouse, a finger and the keyboard: hover or
  * tap a day, or focus the chart and use the arrow keys.
  */
-export function TrendChart({ points }: { points: TrendPoint[] }) {
+export function TrendChart({
+  points,
+  labels = DEFAULT_LABELS,
+}: {
+  points: TrendPoint[];
+  labels?: TrendChartLabels;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const [pinned, setPinned] = useState(false);
   const [width, setWidth] = useState(720);
@@ -84,7 +108,10 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         width="100%"
         height={H}
         role="img"
-        aria-label={`Page views per day, last ${n} days: ${total} in total, ${totalAi} from AI assistants. Focus the chart and use the arrow keys to read each day.`}
+        aria-label={labels.ariaLabel
+          .replace("{n}", String(n))
+          .replace("{total}", String(total))
+          .replace("{ai}", String(totalAi))}
         tabIndex={0}
         className="block focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         onPointerLeave={() => {
@@ -152,23 +179,23 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
             }}
           >
             <div className="font-semibold">{current.day}</div>
-            Views: <b className="text-numeric">{current.total}</b>
+            {labels.views}: <b className="text-numeric">{current.total}</b>
             <br />
             <span className="text-brand">
-              from AI: <b className="text-numeric">{current.ai}</b>
+              {labels.fromAi}: <b className="text-numeric">{current.ai}</b>
             </span>{" "}
-            · rest: <b className="text-numeric">{current.total - current.ai}</b>
+            · {labels.rest}: <b className="text-numeric">{current.total - current.ai}</b>
           </div>
         )}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <i className="inline-block size-2.5 rounded-[2px] bg-brand" /> from AI
+          <i className="inline-block size-2.5 rounded-[2px] bg-brand" /> {labels.fromAi}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i className="inline-block size-2.5 rounded-[2px] bg-chart-5" /> rest
+          <i className="inline-block size-2.5 rounded-[2px] bg-chart-5" /> {labels.rest}
         </span>
-        <span className="ml-auto hidden sm:inline">Tap or hover a day for the numbers</span>
+        <span className="ml-auto hidden sm:inline">{labels.tapHint}</span>
       </div>
     </div>
   );

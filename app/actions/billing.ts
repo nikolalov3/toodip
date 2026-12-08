@@ -2,6 +2,8 @@
 
 import { canEditSettings, requireSession } from "@/lib/auth/session";
 import { PLANS, type BillingPlan } from "@/lib/billing";
+import { fill, WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { appUrl, getStripe, resolvePriceId, stripeConfigured } from "@/lib/stripe";
 import { getUserClient } from "@/lib/supabase/server";
 
@@ -16,18 +18,16 @@ export async function createCheckoutAction(
   plan: BillingPlan,
 ): Promise<CheckoutResult> {
   const session = await requireSession();
+  const m = WORKSPACE_CONTENT[await getPanelLang()].actions.billing;
   if (!canEditSettings(session.role)) {
-    return { ok: false, message: "Only the workspace owner can change the plan." };
+    return { ok: false, message: m.ownerPlan };
   }
   if (!stripeConfigured()) {
-    return {
-      ok: false,
-      message: "Payments are not connected yet. Stripe keys are missing on the server.",
-    };
+    return { ok: false, message: m.notConnectedKeys };
   }
   const priceId = await resolvePriceId(plan);
   if (!priceId) {
-    return { ok: false, message: `The ${plan} plan is not purchasable.` };
+    return { ok: false, message: fill(m.notPurchasable, { plan }) };
   }
 
   const stripe = getStripe();
@@ -82,18 +82,19 @@ export async function createCheckoutAction(
     automatic_tax: { enabled: true },
   });
 
-  if (!checkout.url) return { ok: false, message: "Stripe did not return a checkout URL." };
-  return { ok: true, message: "Redirecting to checkout.", url: checkout.url };
+  if (!checkout.url) return { ok: false, message: m.noCheckoutUrl };
+  return { ok: true, message: m.redirectingCheckout, url: checkout.url };
 }
 
 /** Opens the Stripe customer portal for invoices, card changes and cancelling. */
 export async function openBillingPortalAction(): Promise<CheckoutResult> {
   const session = await requireSession();
+  const m = WORKSPACE_CONTENT[await getPanelLang()].actions.billing;
   if (!canEditSettings(session.role)) {
-    return { ok: false, message: "Only the workspace owner can manage billing." };
+    return { ok: false, message: m.ownerBilling };
   }
   if (!stripeConfigured()) {
-    return { ok: false, message: "Payments are not connected yet." };
+    return { ok: false, message: m.notConnected };
   }
 
   const supabase = await getUserClient();
@@ -104,12 +105,12 @@ export async function openBillingPortalAction(): Promise<CheckoutResult> {
     .single();
   const customerId = tenantResult.data?.stripe_customer_id as string | null;
   if (!customerId) {
-    return { ok: false, message: "No Stripe customer yet. Pick a plan first." };
+    return { ok: false, message: m.noCustomer };
   }
 
   const portal = await getStripe().billingPortal.sessions.create({
     customer: customerId,
     return_url: `${appUrl()}/billing`,
   });
-  return { ok: true, message: "Redirecting.", url: portal.url };
+  return { ok: true, message: m.redirecting, url: portal.url };
 }

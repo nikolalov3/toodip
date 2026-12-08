@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 import { requireSession } from "@/lib/auth/session";
+import { fill, WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getRepository } from "@/lib/repositories";
 
 /**
@@ -15,37 +17,40 @@ import { getRepository } from "@/lib/repositories";
 export const dynamic = "force-dynamic";
 
 
-export const metadata: Metadata = { title: "Setup" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: WORKSPACE_CONTENT[await getPanelLang()].onboarding.metaTitle };
+}
 
 export default async function OnboardingPage() {
   await requireSession();
   const repo = await getRepository();
-  const [profile, tenant] = await Promise.all([
+  const [profile, tenant, lang] = await Promise.all([
     repo.getBusinessProfile(),
     repo.getTenant(),
+    getPanelLang(),
   ]);
+  const c = WORKSPACE_CONTENT[lang].onboarding;
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-3xl px-4 py-10 sm:px-6">
       <header className="mb-8">
         <Logo size={30} wordmarkClassName="text-base" />
         <h1 className="mt-6 text-xl font-semibold tracking-tight">
-          Set up {tenant.name}
+          {fill(c.title, { name: tenant.name })}
         </h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Four steps. Everything here becomes the brand layer of the prompt, so
-          a reply can only ever say things you have written down.
+          {c.intro}
         </p>
       </header>
 
-      <OnboardingWizard profile={profile} />
+      <OnboardingWizard profile={profile} labels={c.wizard} />
 
       <p className="mt-6 text-xs text-muted-foreground">
-        Prefer to do this later?{" "}
+        {c.skipBefore}{" "}
         <Link href="/overview" className="text-brand hover:underline">
-          Skip to the dashboard
+          {c.skipLink}
         </Link>
-        . The same fields live in brand settings.
+        {c.skipAfter}
       </p>
     </div>
   );

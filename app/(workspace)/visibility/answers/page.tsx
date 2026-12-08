@@ -4,37 +4,48 @@ import { Chip, EmptyNote, SectionHead, Surface } from "@/components/panel/ui";
 import { AnswerText } from "@/components/visibility/answer-text";
 import { LoadError, MeasurementLine, NoMeasurements } from "@/components/visibility/frame";
 import { SaysCard } from "@/components/visibility/says-card";
+import { VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { cn } from "@/lib/utils";
 import { loadVisibilityPage, type PageSearchParams } from "@/services/visibility-page";
 
-export const metadata: Metadata = { title: "Answers · AI Visibility" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: VISIBILITY_CONTENT[await getPanelLang()].meta.answers };
+}
 
 export default async function AnswersPage({ searchParams }: { searchParams: PageSearchParams }) {
-  const { overview, profile, canMeasure } = await loadVisibilityPage(searchParams);
-  if (overview.error) return <LoadError message={overview.error} />;
-  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} />;
+  const [{ overview, profile, canMeasure }, lang] = await Promise.all([loadVisibilityPage(searchParams), getPanelLang()]);
+  if (overview.error) return <LoadError message={overview.error} lang={lang} />;
+  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} lang={lang} />;
+  const t = VISIBILITY_CONTENT[lang].answers;
 
   const named = overview.recentRuns.filter((run) => run.mentionedOwn).length;
 
   return (
     <>
-      <MeasurementLine overview={overview} profile={profile} />
+      <MeasurementLine overview={overview} profile={profile} lang={lang} />
 
       <SectionHead
-        title="What does the assistant say about you?"
-        sub="The sentences that name you, and the words that travel with your name against the words that travel with your strongest rival's."
-        hint="Quotes come from this measurement's answers with everything but the assistant's own words removed. Word counts are per answer, across every sentence naming the venue; five letters or more, common words dropped."
+        title={t.saysTitle}
+        sub={t.saysSub}
+        hint={t.saysHint}
         className="mt-0"
       />
-      <SaysCard venueName={profile.name} quotes={overview.quotes} descriptors={overview.descriptors} rival={overview.rivalDescriptors} />
+      <SaysCard
+        venueName={profile.name}
+        quotes={overview.quotes}
+        descriptors={overview.descriptors}
+        rival={overview.rivalDescriptors}
+        lang={lang}
+      />
 
       <SectionHead
-        title="The answers themselves"
-        sub={`${overview.recentRuns.length} of ${overview.recentRunsTotal} answers from this measurement, the ${named} that name you first. Open one to read it as the customer would.`}
-        hint="Every number in the panel is counted from these stored answers. Grey chips inside an answer are the sources the assistant cited at that spot."
+        title={t.listTitle}
+        sub={t.listSub(overview.recentRuns.length, overview.recentRunsTotal, named)}
+        hint={t.listHint}
       />
       {overview.recentRuns.length === 0 ? (
-        <EmptyNote>No answers stored for this measurement.</EmptyNote>
+        <EmptyNote>{t.empty}</EmptyNote>
       ) : (
         <Surface className="overflow-hidden">
           <ul className="divide-y divide-border/60">
@@ -43,21 +54,21 @@ export default async function AnswersPage({ searchParams }: { searchParams: Page
                 <details className="group">
                   <summary className="flex cursor-pointer list-none items-start gap-3 px-5 py-3 hover:bg-muted/40">
                     <Chip className={cn("mt-0.5 shrink-0", run.mentionedOwn ? "bg-positive-soft text-positive" : "bg-muted text-muted-foreground")}>
-                      {run.mentionedOwn ? "names you" : "absent"}
+                      {run.mentionedOwn ? t.namesYou : t.absent}
                     </Chip>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[14px] font-medium group-open:text-brand">{run.prompt}</span>
                       <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
                         {run.intent}
-                        {run.mentions.length > 0 ? ` · names ${run.mentions.slice(0, 5).join(", ")}${run.mentions.length > 5 ? ` and ${run.mentions.length - 5} more` : ""}` : ""}
+                        {run.mentions.length > 0 ? t.names(run.mentions.slice(0, 5).join(", "), run.mentions.length - 5) : ""}
                       </span>
                     </span>
                   </summary>
                   <div className="border-t border-border/60 bg-muted/25 px-5 py-4">
-                    {run.responseText ? <AnswerText text={run.responseText} /> : <p className="text-[13px] text-muted-foreground">No text recorded for this answer.</p>}
+                    {run.responseText ? <AnswerText text={run.responseText} /> : <p className="text-[13px] text-muted-foreground">{t.noText}</p>}
                     {run.citations.length > 0 && (
                       <p className="mt-3 border-t border-border/60 pt-3 text-[12.5px] text-muted-foreground">
-                        <span className="font-medium text-foreground">Sources cited:</span> {run.citations.join(", ")}
+                        <span className="font-medium text-foreground">{t.cited}</span> {run.citations.join(", ")}
                       </p>
                     )}
                   </div>
@@ -68,7 +79,7 @@ export default async function AnswersPage({ searchParams }: { searchParams: Page
         </Surface>
       )}
 
-      <SectionHead title="Every question asked" sub="The whole battery, with how often each question named you in this measurement." />
+      <SectionHead title={t.everyTitle} sub={t.everySub} />
       <Surface className="overflow-hidden">
         <ul className="max-h-[520px] divide-y divide-border/60 overflow-y-auto">
           {overview.prompts.map((prompt) => (
@@ -77,11 +88,11 @@ export default async function AnswersPage({ searchParams }: { searchParams: Page
                 <span className="block">{prompt.text}</span>
                 <span className="block text-[12px] text-muted-foreground">
                   {prompt.intent} · {prompt.language.toUpperCase()}
-                  {prompt.isBranded && <span className="ml-1.5 text-caution">branded, kept out of every score</span>}
+                  {prompt.isBranded && <span className="ml-1.5 text-caution">{t.brandedNote}</span>}
                 </span>
               </span>
               <span className={cn("text-numeric shrink-0 text-[12.5px]", prompt.ownMentions > 0 ? "font-semibold text-positive" : "text-muted-foreground")}>
-                {prompt.ownMentions}/{prompt.runs} named
+                {t.namedCount(prompt.ownMentions, prompt.runs)}
               </span>
             </li>
           ))}

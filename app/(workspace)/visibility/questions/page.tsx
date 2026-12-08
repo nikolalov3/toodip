@@ -3,11 +3,16 @@ import type { Metadata } from "next";
 import { Chip, Eyebrow, pct, SectionHead, StatGrid, StatTile, Surface } from "@/components/panel/ui";
 import { LoadError, MeasurementLine, NoMeasurements } from "@/components/visibility/frame";
 import { IntentRows } from "@/components/visibility/intent-rows";
+import { periodName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import { rich } from "@/lib/i18n/visibility-format";
+import { getPanelLang } from "@/lib/panel-lang";
 import { cn } from "@/lib/utils";
 import type { QuestionStatus } from "@/services/visibility";
 import { loadVisibilityPage, type PageSearchParams } from "@/services/visibility-page";
 
-export const metadata: Metadata = { title: "Questions · AI Visibility" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: VISIBILITY_CONTENT[await getPanelLang()].meta.questions };
+}
 
 const Q_STYLE: Record<QuestionStatus, string> = {
   reliable: "bg-positive-soft text-positive",
@@ -16,17 +21,12 @@ const Q_STYLE: Record<QuestionStatus, string> = {
   single: "bg-muted text-muted-foreground",
 };
 
-const Q_LABEL: Record<QuestionStatus, string> = {
-  reliable: "Reliable",
-  flicker: "Flickering",
-  absent: "Absent",
-  single: "Asked once",
-};
-
 export default async function QuestionsPage({ searchParams }: { searchParams: PageSearchParams }) {
-  const { overview, profile, canMeasure } = await loadVisibilityPage(searchParams);
-  if (overview.error) return <LoadError message={overview.error} />;
-  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} />;
+  const [{ overview, profile, canMeasure }, lang] = await Promise.all([loadVisibilityPage(searchParams), getPanelLang()]);
+  if (overview.error) return <LoadError message={overview.error} lang={lang} />;
+  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} lang={lang} />;
+  const t = VISIBILITY_CONTENT[lang].questions;
+  const Q_LABEL: Record<QuestionStatus, string> = VISIBILITY_CONTENT[lang].common.statusQuestion;
 
   const types = overview.intents.filter((i) => !i.isBranded);
   const questions = types.flatMap((i) => i.questions.map((q) => ({ ...q, intent: i.name })));
@@ -39,49 +39,53 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pa
 
   return (
     <>
-      <MeasurementLine overview={overview} profile={profile} />
+      <MeasurementLine overview={overview} profile={profile} lang={lang} />
 
       <StatGrid>
         <StatTile
-          label="Question types you are present in"
+          label={t.presentLabel}
           value={
             <>
               {present}
-              <span className="text-[17px] font-medium text-muted-foreground"> of {types.length}</span>
+              <span className="text-[17px] font-medium text-muted-foreground">{rich(t.ofN, { n: types.length })}</span>
             </>
           }
           accent
-          hint="A question type groups the questions that ask for the same thing. Present = named in at least a quarter of that type's answers."
-          sub={`${flickerTypes} flickering, ${absentTypes} absent`}
+          hint={t.presentHint}
+          sub={t.presentSub(flickerTypes, absentTypes)}
         />
         <StatTile
-          label="Reliable questions"
+          label={t.reliableLabel}
           value={count("reliable")}
-          hint="Questions where every repetition named you."
-          sub={`of ${questions.length} questions asked`}
+          hint={t.reliableHint}
+          sub={t.reliableSub(questions.length)}
         />
         <StatTile
-          label="Flickering questions"
+          label={t.flickerLabel}
           value={<span className={count("flicker") > 0 ? "text-caution" : undefined}>{count("flicker")}</span>}
-          hint="Named in some repetitions and not in others. The assistant already considers you there: these are the cheapest answers to win."
-          sub="named only some of the time"
+          hint={t.flickerHint}
+          sub={t.flickerSub}
         />
         <StatTile
-          label="Absent questions"
+          label={t.absentLabel}
           value={<span className={count("absent") > 0 ? "text-critical" : undefined}>{count("absent")}</span>}
-          hint="Asked more than once and never named you."
-          sub="never named"
+          hint={t.absentHint}
+          sub={t.absentSub}
         />
       </StatGrid>
 
       {changes && (changes.questionsWon.length > 0 || changes.questionsLost.length > 0 || changes.intents.length > 0) && (
         <>
-          <SectionHead title={`What moved since ${changes.previous!.label}`} sub="Questions that flipped between named and absent, and question types that changed status." className="mt-8" />
+          <SectionHead
+            title={t.movedTitle(periodName(lang, changes.previous!.period, changes.previous!.label))}
+            sub={t.movedSub}
+            className="mt-8"
+          />
           <div className="grid gap-3 lg:grid-cols-2">
             <Surface className="p-5">
-              <Eyebrow className="text-positive">Won · {changes.questionsWon.length}</Eyebrow>
+              <Eyebrow className="text-positive">{t.won(changes.questionsWon.length)}</Eyebrow>
               {changes.questionsWon.length === 0 ? (
-                <p className="mt-2 text-[13.5px] text-muted-foreground">No question started naming you.</p>
+                <p className="mt-2 text-[13.5px] text-muted-foreground">{t.noWon}</p>
               ) : (
                 <ul className="mt-2 flex flex-col gap-2">
                   {changes.questionsWon.map((row) => (
@@ -90,7 +94,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pa
                         {row.text} <span className="text-[12px] text-muted-foreground">· {row.intent}</span>
                       </span>
                       <span className="text-numeric shrink-0 text-[12.5px] text-muted-foreground">
-                        {row.before} → {row.after} of {row.runs}
+                        {t.beforeAfter(row.before, row.after, row.runs)}
                       </span>
                     </li>
                   ))}
@@ -98,9 +102,9 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pa
               )}
             </Surface>
             <Surface className="p-5">
-              <Eyebrow className="text-critical">Lost · {changes.questionsLost.length}</Eyebrow>
+              <Eyebrow className="text-critical">{t.lost(changes.questionsLost.length)}</Eyebrow>
               {changes.questionsLost.length === 0 ? (
-                <p className="mt-2 text-[13.5px] text-muted-foreground">No question stopped naming you.</p>
+                <p className="mt-2 text-[13.5px] text-muted-foreground">{t.noLost}</p>
               ) : (
                 <ul className="mt-2 flex flex-col gap-2">
                   {changes.questionsLost.map((row) => (
@@ -109,7 +113,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pa
                         {row.text} <span className="text-[12px] text-muted-foreground">· {row.intent}</span>
                       </span>
                       <span className="text-numeric shrink-0 text-[12.5px] text-muted-foreground">
-                        {row.before} → {row.after} of {row.runs}
+                        {t.beforeAfter(row.before, row.after, row.runs)}
                       </span>
                     </li>
                   ))}
@@ -118,26 +122,21 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pa
             </Surface>
           </div>
           <p className="mt-2 text-[12.5px] text-muted-foreground">
-            A single question is asked only {overview.current.method.reps} times, so one flip can be chance. A question that stays won or lost in the next report is a
-            finding.
+            {t.flipNote(overview.current.method.reps)}
           </p>
         </>
       )}
 
       <SectionHead
-        title="Where do you stand, question type by question type?"
-        sub={
-          overview.demandApplied
-            ? "Most worth winning first, weighted by how often people ask Google the same things. Open a row for the customers' actual questions, who owns the type and what the assistant reads when it names the leader."
-            : "Most worth winning first. Open a row for the customers' actual questions, who owns the type and what the assistant reads when it names the leader."
-        }
-        hint="Absent = never named for this type. Flickering = named in fewer than a quarter of the answers. Present = named in at least a quarter. Bars compare your share with the leading rival's."
+        title={t.standTitle}
+        sub={overview.demandApplied ? t.standSubDemand : t.standSub}
+        hint={t.standHint}
       />
       <Surface className="overflow-hidden">
-        <IntentRows intents={types} />
+        <IntentRows intents={types} lang={lang} />
       </Surface>
 
-      <SectionHead title="Every question, with your result" sub="Sorted from the questions that name you most reliably to the ones that never do." />
+      <SectionHead title={t.everyTitle} sub={t.everySub} />
       <Surface className="overflow-hidden">
         <ul className="max-h-[560px] divide-y divide-border/60 overflow-y-auto">
           {[...questions]
@@ -164,11 +163,11 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pa
       {branded.length > 0 && (
         <>
           <SectionHead
-            title="Questions that name you"
-            sub="Asked to see what the assistant says about you by name. They are kept out of every score: being named when the question names you says nothing about being recommended."
+            title={t.brandedTitle}
+            sub={t.brandedSub}
           />
           <Surface className="overflow-hidden">
-            <IntentRows intents={branded} />
+            <IntentRows intents={branded} lang={lang} />
           </Surface>
         </>
       )}

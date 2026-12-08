@@ -4,10 +4,11 @@ import { useState, useTransition } from "react";
 
 import { writeAnalystNoteAction } from "@/app/actions/visibility";
 import { Button } from "@/components/ui/button";
+import type { WriteNoteCopy } from "@/lib/i18n/visibility-content";
 import { cn } from "@/lib/utils";
 
 /** Asks the server to write (or rewrite) the summary in words for the series on the page. */
-export function WriteNoteButton({ hasNote, seriesId }: { hasNote: boolean; seriesId?: string }) {
+export function WriteNoteButton({ hasNote, seriesId, copy }: { hasNote: boolean; seriesId?: string; copy: WriteNoteCopy }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   return (
@@ -24,7 +25,7 @@ export function WriteNoteButton({ hasNote, seriesId }: { hasNote: boolean; serie
           })
         }
       >
-        {pending ? "Writing…" : hasNote ? "Write again" : "Write the summary"}
+        {pending ? copy.writing : hasNote ? copy.again : copy.write}
       </Button>
       {message && !message.ok && (
         <span className={cn("text-[12px]", "text-critical")} role="status">

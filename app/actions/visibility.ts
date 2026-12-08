@@ -6,6 +6,8 @@ import { z } from "zod";
 import { canEditSettings, requireSession } from "@/lib/auth/session";
 import { requireBusinessProfile } from "@/lib/auth/workspace";
 import { PLANS } from "@/lib/billing";
+import { VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { checkSharedRateLimit, rateLimitKey } from "@/lib/rate-limit";
 import { getUserClient } from "@/lib/supabase/server";
 import { getBillingSnapshot } from "@/services/billing";
@@ -24,6 +26,11 @@ import { syncSearchConsole } from "@/services/gsc";
 import { getStatsSnapshot } from "@/services/stats";
 import { logIntervention } from "@/services/visibility";
 
+/** The messages these actions return, in the panel language of the request. */
+async function messages() {
+  return VISIBILITY_CONTENT[await getPanelLang()].serverActions;
+}
+
 /** Every AI Visibility tab and the report read the same ledger; all of them go stale together. */
 function refreshVisibility(): void {
   revalidatePath("/visibility", "layout");
@@ -41,9 +48,10 @@ const propertySchema = z
  */
 export async function connectSearchConsoleAction(input: unknown): Promise<{ ok: boolean; message: string }> {
   const session = await requireSession();
-  if (!canEditSettings(session.role)) return { ok: false, message: "Only an admin can connect Search Console." };
+  const t = await messages();
+  if (!canEditSettings(session.role)) return { ok: false, message: t.gscAdminOnly };
   const parsed = propertySchema.safeParse(typeof input === "object" && input ? (input as { siteUrl?: unknown }).siteUrl : input);
-  if (!parsed.success) return { ok: false, message: "Use the property exactly as Search Console names it: sc-domain:example.com or https://example.com/." };
+  if (!parsed.success) return { ok: false, message: t.gscFormat };
   const siteUrl = parsed.data;
   const supabase = await getUserClient();
   const saved = await supabase
@@ -53,22 +61,22 @@ export async function connectSearchConsoleAction(input: unknown): Promise<{ ok: 
     const missing = /does not exist|schema cache/i.test(saved.error.message);
     return {
       ok: false,
-      message: missing ? "Search Console tables are missing: apply supabase/migrations/20261109120000_analyst_and_gsc.sql." : saved.error.message,
+      message: missing ? t.gscMissing : saved.error.message,
     };
   }
   if (!gscConfigured()) {
     refreshVisibility();
-    return { ok: true, message: "Property saved. The daily sync starts once the server has a Search Console service account." };
+    return { ok: true, message: t.gscSavedNoAccount };
   }
   try {
     const synced = await syncSearchConsole(getServiceClient(), session.tenantId, siteUrl, null);
     refreshVisibility();
-    return { ok: true, message: `Connected. ${synced.rows} rows loaded for ${synced.from} to ${synced.to}.` };
+    return { ok: true, message: t.gscConnected(synced.rows, synced.from, synced.to) };
   } catch (error) {
     refreshVisibility();
     return {
       ok: true,
-      message: `Property saved, but the first sync failed: ${(error as Error).message.slice(0, 200)}. Check that the service account was added as a user of the property; the daily sync retries.`,
+      message: t.gscSyncFailed((error as Error).message.slice(0, 200)),
     };
   }
 }
@@ -79,10 +87,11 @@ export async function connectSearchConsoleAction(input: unknown): Promise<{ ok: 
  */
 export async function writeAnalystNoteAction(series?: string): Promise<{ ok: boolean; message: string; note?: AnalystNote }> {
   const session = await requireSession();
-  if (!canEditSettings(session.role)) return { ok: false, message: "Only an admin can write the note." };
+  const t = await messages();
+  if (!canEditSettings(session.role)) return { ok: false, message: t.noteAdminOnly };
   const supabase = await getUserClient();
   const allowed = await checkSharedRateLimit(supabase, rateLimitKey("analyst", session.tenantId), 6, 60 * 60);
-  if (!allowed) return { ok: false, message: "Six notes an hour is the limit for one workspace. Try later." };
+  if (!allowed) return { ok: false, message: t.noteRate };
   const traffic = await getStatsSnapshot().catch(() => null);
   const result = await writeAnalystNote(supabase, session.tenantId, {
     createdBy: "panel",
@@ -90,7 +99,7 @@ export async function writeAnalystNoteAction(series?: string): Promise<{ ok: boo
     traffic: traffic?.site ? { days: traffic.days, pageviews: traffic.pageviews, fromAi: traffic.fromAi } : null,
   });
   if (result.ok) refreshVisibility();
-  return { ok: result.ok, message: result.ok ? "Note written." : (result.message ?? "Could not write the note."), note: result.note };
+  return { ok: result.ok, message: result.ok ? t.noteWritten : (result.message ?? t.noteFailed), note: result.note };
 }
 
 const interventionSchema = z.object({
@@ -107,14 +116,15 @@ const interventionSchema = z.object({
  */
 export async function logInterventionAction(input: unknown): Promise<{ ok: boolean; message: string }> {
   await requireSession();
+  const t = await messages();
   const parsed = interventionSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, message: "Pick what changed and where, give it a date and a short description." };
+    return { ok: false, message: t.logInvalid };
   }
   const result = await logIntervention(parsed.data);
-  if (!result.ok) return { ok: false, message: result.message ?? "Could not save the change." };
+  if (!result.ok) return { ok: false, message: result.message ?? t.logFailed };
   refreshVisibility();
-  return { ok: true, message: "Logged. The next measurement will show the score before and after it." };
+  return { ok: true, message: t.logged };
 }
 
 /** One prompt, one execution on one assistant. The browser loops and renders progress. */
@@ -161,13 +171,14 @@ export async function saveBatteryAction(
   options?: { replace?: boolean },
 ): Promise<SaveBatteryResult> {
   const session = await requireSession();
+  const t = await messages();
   if (!canEditSettings(session.role)) {
-    return { ok: false, message: "Only admins can configure the battery." };
+    return { ok: false, message: t.batteryAdminOnly };
   }
 
   const parsed = proposalsSchema.safeParse(proposals);
   if (!parsed.success) {
-    return { ok: false, message: "Check the prompts, one of them is invalid." };
+    return { ok: false, message: t.promptsInvalid };
   }
 
   const supabase = await getUserClient();
@@ -222,7 +233,7 @@ export async function saveBatteryAction(
   }
 
   refreshVisibility();
-  return { ok: true, message: `${parsed.data.length} prompts saved.` };
+  return { ok: true, message: t.promptsSaved(parsed.data.length) };
 }
 
 export interface GenerateBatteryResult {
@@ -252,12 +263,13 @@ export async function generateBatteryAction(
   input?: unknown,
 ): Promise<GenerateBatteryResult> {
   const session = await requireSession();
+  const t = await messages();
   if (!canEditSettings(session.role)) {
     return {
       ok: false,
       proposals: [],
       source: "templates",
-      message: "Only admins can configure the battery.",
+      message: t.batteryAdminOnly,
     };
   }
 
@@ -267,7 +279,7 @@ export async function generateBatteryAction(
       ok: false,
       proposals: [],
       source: "templates",
-      message: "Check the website address and the number of questions.",
+      message: t.generateInvalid,
     };
   }
 
@@ -279,7 +291,7 @@ export async function generateBatteryAction(
       ok: false,
       proposals: [],
       source: "templates",
-      message: "The question battery is part of the Visibility plan. Upgrade on the Billing page.",
+      message: t.generatePlan,
     };
   }
   const allowed = await checkSharedRateLimit(
@@ -293,7 +305,7 @@ export async function generateBatteryAction(
       ok: false,
       proposals: [],
       source: "templates",
-      message: "That is enough generations for this hour. Edit the list you have, or try again later.",
+      message: t.generateRate,
     };
   }
 
@@ -316,7 +328,7 @@ export async function generateBatteryAction(
     source,
     message:
       source === "templates"
-        ? "No AI key answered, so these are the standard templates."
+        ? t.templates
         : undefined,
   };
 }
@@ -329,13 +341,14 @@ export async function generateBatteryAction(
  */
 export async function regroupIntentsAction(): Promise<{ ok: boolean; message: string }> {
   const session = await requireSession();
-  if (!canEditSettings(session.role)) return { ok: false, message: "Only admins can regroup the battery." };
+  const t = await messages();
+  if (!canEditSettings(session.role)) return { ok: false, message: t.regroupAdminOnly };
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
-  if (!apiKey) return { ok: false, message: "OPENROUTER_API_KEY is not set on the server." };
+  if (!apiKey) return { ok: false, message: t.regroupNoKey };
 
   const supabase = await getUserClient();
   const allowed = await checkSharedRateLimit(supabase, rateLimitKey("regroup", session.tenantId), 6, 3600);
-  if (!allowed) return { ok: false, message: "That is enough regrouping for this hour." };
+  if (!allowed) return { ok: false, message: t.regroupRate };
 
   const profile = await requireBusinessProfile();
   const promptsResult = await supabase
@@ -345,7 +358,7 @@ export async function regroupIntentsAction(): Promise<{ ok: boolean; message: st
     .eq("active", true)
     .limit(500);
   const prompts = (promptsResult.data ?? []) as Array<{ id: string; text: string; language: string }>;
-  if (prompts.length === 0) return { ok: false, message: "No active questions to group." };
+  if (prompts.length === 0) return { ok: false, message: t.regroupNone };
 
   let assignments;
   try {
@@ -393,5 +406,5 @@ export async function regroupIntentsAction(): Promise<{ ok: boolean; message: st
   }
 
   refreshVisibility();
-  return { ok: true, message: `${prompts.length} questions grouped into ${intentIds.size} intents.` };
+  return { ok: true, message: t.regrouped(prompts.length, intentIds.size) };
 }

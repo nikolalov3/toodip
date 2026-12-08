@@ -1,4 +1,6 @@
 import { ASSISTANT_COLOR } from "@/components/panel/ui";
+import { methodLabel, periodName, periodShortName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import type { PanelLang } from "@/lib/panel-i18n";
 import { wilson } from "@/lib/stats-math";
 import type { TrendPoint } from "@/services/visibility";
 
@@ -12,8 +14,17 @@ import type { TrendPoint } from "@/services/visibility";
  * eye can compare shapes without ever reading two methods as one line.
  * Pure SVG, rendered on the server, once wide and once for a phone.
  */
-export function TrendLines({ points, selectedSeriesId }: { points: TrendPoint[]; selectedSeriesId: string | null }) {
+export function TrendLines({
+  points,
+  selectedSeriesId,
+  lang = "en",
+}: {
+  points: TrendPoint[];
+  selectedSeriesId: string | null;
+  lang?: PanelLang;
+}) {
   if (points.length === 0) return null;
+  const t = VISIBILITY_CONTENT[lang].panel.trend;
 
   const selected = points.filter((p) => p.seriesId === selectedSeriesId);
   const selectedPlatform = selected[0]?.platform ?? null;
@@ -59,7 +70,7 @@ export function TrendLines({ points, selectedSeriesId }: { points: TrendPoint[];
     };
 
     return (
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`Share of answers naming the venue across ${points.length} measurements`}>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={t.aria(points.length)}>
         {[0, top / 2, top].map((tick) => (
           <g key={tick}>
             <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} className="stroke-border" strokeWidth={1} strokeDasharray={tick === 0 ? undefined : "2 4"} />
@@ -74,7 +85,7 @@ export function TrendLines({ points, selectedSeriesId }: { points: TrendPoint[];
             <line x1={x(p.date)} x2={x(p.date)} y1={pad.top} y2={pad.top + innerH} className="stroke-positive/50" strokeWidth={1} strokeDasharray="2 3" />
             {!compact && (
               <text x={x(p.date) + 4} y={pad.top + 10} className="fill-positive text-[10.5px]">
-                change logged
+                {t.changeLogged}
               </text>
             )}
           </g>
@@ -105,7 +116,17 @@ export function TrendLines({ points, selectedSeriesId }: { points: TrendPoint[];
                       <line x1={x(p.date)} x2={x(p.date)} y1={y(range.high)} y2={y(range.low)} stroke={color} strokeWidth={6} strokeLinecap="round" opacity={0.18} />
                     )}
                     <circle cx={x(p.date)} cy={y(p.score)} r={isSelected ? 4.5 : 3.5} fill={color} className="stroke-card" strokeWidth={2}>
-                      <title>{`${p.label}: named in ${p.ownMentions} of ${p.runs} answers (${Math.round(p.score * 100)}%), plausibly ${Math.round(range.low * 100)} to ${Math.round(range.high * 100)}%. ${p.method.label}.`}</title>
+                      <title>
+                        {t.point(
+                          periodName(lang, p.period, p.label),
+                          p.ownMentions,
+                          p.runs,
+                          Math.round(p.score * 100),
+                          Math.round(range.low * 100),
+                          Math.round(range.high * 100),
+                          methodLabel(lang, p.method.label),
+                        )}
+                      </title>
                     </circle>
                     {isSelected && (
                       <text x={x(p.date)} y={y(p.score) - 10} textAnchor="middle" className="fill-foreground text-[12px] font-semibold">
@@ -121,7 +142,7 @@ export function TrendLines({ points, selectedSeriesId }: { points: TrendPoint[];
 
         {labelled.map((p) => (
           <text key={`label-${p.date}`} x={x(p.date)} y={height - 10} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-            {p.shortLabel}
+            {periodShortName(lang, p.period, p.shortLabel)}
           </text>
         ))}
       </svg>
@@ -141,8 +162,8 @@ export function TrendLines({ points, selectedSeriesId }: { points: TrendPoint[];
             <li key={seriesId} className="flex items-center gap-2">
               <span aria-hidden className="inline-block h-[3px] w-5 shrink-0 rounded-full" style={{ background: colorOf(last), opacity: isSelected ? 1 : 0.7 }} />
               <span className={isSelected ? "font-medium text-foreground" : undefined}>
-                {last.method.label}
-                <span className="font-normal text-muted-foreground"> · ×{last.method.reps} per question</span>
+                {methodLabel(lang, last.method.label)}
+                <span className="font-normal text-muted-foreground">{t.perQuestion.replace("{reps}", String(last.method.reps))}</span>
               </span>
             </li>
           );

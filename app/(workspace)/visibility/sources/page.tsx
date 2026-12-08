@@ -3,30 +3,15 @@ import type { Metadata } from "next";
 import { Chip, MiniBar, pct, SectionHead, StatGrid, StatTile, Surface } from "@/components/panel/ui";
 import { Donut } from "@/components/stats/donut";
 import { LoadError, MeasurementLine, NoMeasurements } from "@/components/visibility/frame";
+import { periodName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { cn } from "@/lib/utils";
 import type { SourceCategory } from "@/services/visibility";
 import { loadVisibilityPage, type PageSearchParams } from "@/services/visibility-page";
 
-export const metadata: Metadata = { title: "Sources · AI Visibility" };
-
-/** What to do about a source that backs rivals but never the venue. */
-const GAP_ACTIONS: Record<SourceCategory, string> = {
-  Google: "Complete the Google Business Profile: attributes, photos, Q&A, review replies.",
-  Social: "Post about this on Instagram or Facebook; the assistants read public profiles.",
-  "Guides & blogs": "Pitch a listing or a mention to this guide; it is already in the answers.",
-  "Travel aggregators": "Claim and complete the listing on this site.",
-  Reddit: "Join the thread openly as the owner, or ask regulars to recommend you there.",
-  "Other & venue sites": "Check whether this site lists venues; a page about you here is read next time.",
-};
-
-const CATEGORY_SHORT: Record<SourceCategory, string> = {
-  Google: "Google",
-  Social: "Social",
-  "Guides & blogs": "Guides",
-  "Travel aggregators": "Travel",
-  Reddit: "Reddit",
-  "Other & venue sites": "Venue sites",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: VISIBILITY_CONTENT[await getPanelLang()].meta.sources };
+}
 
 /** Chart palette tokens, see app/globals.css. */
 const CATEGORY_COLOR: Record<SourceCategory, string> = {
@@ -39,9 +24,14 @@ const CATEGORY_COLOR: Record<SourceCategory, string> = {
 };
 
 export default async function SourcesPage({ searchParams }: { searchParams: PageSearchParams }) {
-  const { overview, profile, canMeasure } = await loadVisibilityPage(searchParams);
-  if (overview.error) return <LoadError message={overview.error} />;
-  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} />;
+  const [{ overview, profile, canMeasure }, lang] = await Promise.all([loadVisibilityPage(searchParams), getPanelLang()]);
+  if (overview.error) return <LoadError message={overview.error} lang={lang} />;
+  if (!overview.hasData || !overview.current) return <NoMeasurements canMeasure={canMeasure} lang={lang} />;
+  const t = VISIBILITY_CONTENT[lang].sources;
+  const common = VISIBILITY_CONTENT[lang].common;
+  /** What to do about a source that backs rivals but never the venue. */
+  const GAP_ACTIONS: Record<SourceCategory, string> = t.gapActions;
+  const CATEGORY_SHORT: Record<SourceCategory, string> = t.categoryShort;
 
   const m = overview.metrics;
   const domains = overview.domains;
@@ -53,37 +43,37 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
   const changes = overview.changes?.comparable ? overview.changes : null;
   const gapAction = (g: (typeof overview.gapSources)[number]) =>
     g.ownerRival
-      ? `This is ${g.ownerRival}'s own website, read when they are recommended. Your site needs the same facts: menu with prices, hours, district, FAQ.`
+      ? t.rivalSiteAction(g.ownerRival)
       : GAP_ACTIONS[g.category];
 
   return (
     <>
-      <MeasurementLine overview={overview} profile={profile} />
+      <MeasurementLine overview={overview} profile={profile} lang={lang} />
 
       <StatGrid cols={3}>
         <StatTile
-          label="Own site cited"
+          label={VISIBILITY_CONTENT[lang].summary.cited}
           value={<span className={m.citationRate > 0 ? "text-positive" : "text-critical"}>{pct(m.citationRate)}</span>}
-          hint="Share of answers citing your website or your social profiles as a source."
-          sub={m.citationRate > 0 ? m.ownCitedSources.slice(0, 3).join(", ") : "No answer cites your website or profiles"}
+          hint={t.citedHint}
+          sub={m.citationRate > 0 ? m.ownCitedSources.slice(0, 3).join(", ") : t.citedNone}
         />
         <StatTile
-          label="Sources behind your mentions"
-          value={attributed ? overview.ownSources.length : "—"}
-          hint="Distinct sources cited at the very list items that name you: what the assistant used for you, not a site that merely appears in the same answer."
+          label={t.behindLabel}
+          value={attributed ? overview.ownSources.length : common.none}
+          hint={t.behindHint}
           sub={
             attributed
               ? overview.ownSources.length > 0
                 ? overview.ownSources.slice(0, 3).map((s) => `${s.domain} (${s.count})`).join(", ")
-                : "Named from memory, with nothing to quote"
-              : "Answer texts are not stored for this measurement"
+                : t.behindMemory
+              : t.behindNotStored
           }
         />
         <StatTile
-          label="Sources backing only rivals"
+          label={t.gapLabel}
           value={<span className={overview.gapSources.length > 0 ? "text-caution" : undefined}>{overview.gapSources.length}</span>}
-          hint="Cited at a rival's item in at least two answers and never at yours."
-          sub={overview.gapSources.length > 0 ? overview.gapSources.slice(0, 2).map((g) => g.domain).join(", ") : "Every repeated source also backs you"}
+          hint={t.gapHint}
+          sub={overview.gapSources.length > 0 ? overview.gapSources.slice(0, 2).map((g) => g.domain).join(", ") : t.gapNone}
         />
       </StatGrid>
 
@@ -91,13 +81,13 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
         <Surface className="mt-3 px-5 py-4 text-[13.5px] leading-relaxed">
           {changes.newSources.length > 0 && (
             <p>
-              <span className="font-semibold">New since {changes.previous!.label}:</span>{" "}
+              <span className="font-semibold">{t.newSince(periodName(lang, changes.previous!.period, changes.previous!.label))}</span>{" "}
               <span className="text-muted-foreground">{changes.newSources.map((s) => `${s.domain} (${s.count})`).join(", ")}.</span>
             </p>
           )}
           {changes.goneSources.length > 0 && (
             <p className={cn(changes.newSources.length > 0 && "mt-1")}>
-              <span className="font-semibold">No longer cited:</span>{" "}
+              <span className="font-semibold">{common.noLongerCited}</span>{" "}
               <span className="text-muted-foreground">{changes.goneSources.map((s) => `${s.domain} (${s.count})`).join(", ")}.</span>
             </p>
           )}
@@ -105,13 +95,9 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
       )}
 
       <SectionHead
-        title="What is the assistant reading?"
-        sub="The sources behind the answers, and which of them back your mentions."
-        hint={
-          attributed
-            ? "Category questions only. Cited = answers citing the domain anywhere. Backs you = answers where the domain is the footnote at the very item that names you."
-            : "Category questions only. Cited = answers citing the domain anywhere. Alongside you = answers citing the domain that also name you: co-occurrence, because the answer texts of this measurement are not stored."
-        }
+        title={t.readingTitle}
+        sub={t.readingSub}
+        hint={attributed ? t.readingHintAttributed : t.readingHintCo}
       />
       <Surface className="p-5">
         <div className="flex flex-col gap-8 lg:flex-row">
@@ -119,7 +105,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
             <Donut
               slices={[...byCategory.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label: CATEGORY_SHORT[label], value }))}
               center={String(overview.totalCitations)}
-              centerLabel="citations"
+              centerLabel={t.citationsCenter}
               maxSlices={6}
               size={156}
               className="lg:flex-col lg:items-start"
@@ -129,11 +115,11 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
             <table className="w-full min-w-[520px] text-[13.5px]">
               <thead>
                 <tr className="border-b border-border text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                  <th className="py-2.5">Domain</th>
-                  <th className="py-2.5">Type</th>
+                  <th className="py-2.5">{t.colDomain}</th>
+                  <th className="py-2.5">{t.colType}</th>
                   <th className="py-2.5 pr-2"> </th>
-                  <th className="py-2.5 text-right">Cited</th>
-                  <th className="py-2.5 pl-3 text-right">{attributed ? "Backs you" : "Alongside you"}</th>
+                  <th className="py-2.5 text-right">{t.colCited}</th>
+                  <th className="py-2.5 pl-3 text-right">{attributed ? t.colBacks : t.colAlongside}</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,10 +130,10 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
                     <tr key={d.domain} className={cn("border-b border-border/60 last:border-b-0", isOwn && "text-brand")}>
                       <td className="max-w-[200px] truncate py-2.5 font-medium" title={d.domain}>
                         {d.domain}
-                        {isOwn && <span className="ml-1.5 text-[10.5px] font-semibold uppercase tracking-wide">backs you</span>}
+                        {isOwn && <span className="ml-1.5 text-[10.5px] font-semibold uppercase tracking-wide">{t.backsYouBadge}</span>}
                       </td>
                       <td className="py-2.5">
-                        <Chip className="rounded-md" title={d.category}>
+                        <Chip className="rounded-md" title={t.categoryFull[d.category]}>
                           <i aria-hidden className="inline-block size-1.5 rounded-full" style={{ background: CATEGORY_COLOR[d.category] }} />
                           <span className="text-muted-foreground">{CATEGORY_SHORT[d.category]}</span>
                         </Chip>
@@ -157,7 +143,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
                       </td>
                       <td className="text-numeric py-2.5 text-right font-semibold">{d.total}</td>
                       <td className={cn("text-numeric py-2.5 pl-3 text-right", backs > 0 ? "font-medium text-positive" : "text-muted-foreground")}>
-                        {backs > 0 ? `${backs}×` : "never"}
+                        {backs > 0 ? `${backs}×` : common.never}
                       </td>
                     </tr>
                   );
@@ -170,33 +156,29 @@ export default async function SourcesPage({ searchParams }: { searchParams: Page
 
       <SectionHead
         id="gaps"
-        title="Sources behind your rivals that never back you"
-        sub={
-          attributed
-            ? "Cited at a rival's item in at least two answers and never at yours. A guide here is a page the assistant already trusts; a rival's own site shows what gets quoted."
-            : "Cited in at least two answers that recommend someone else and in no answer that names you."
-        }
+        title={t.gapsTitle}
+        sub={attributed ? t.gapsSubAttributed : t.gapsSubCo}
       />
       <Surface className="overflow-hidden">
         {overview.gapSources.length === 0 ? (
-          <p className="px-5 py-5 text-[13.5px] text-muted-foreground">Every source cited more than once also backs an answer that names you. Nothing to chase here.</p>
+          <p className="px-5 py-5 text-[13.5px] text-muted-foreground">{t.gapsEmpty}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-[13.5px]">
               <thead>
                 <tr className="border-b border-border text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                  <th className="px-5 py-3">Source</th>
-                  <th className="px-3 py-3">Type</th>
-                  <th className="px-3 py-3 text-right">Answers</th>
-                  <th className="px-3 py-3">Backs</th>
-                  <th className="px-5 py-3">What to do</th>
+                  <th className="px-5 py-3">{t.colSource}</th>
+                  <th className="px-3 py-3">{t.colType}</th>
+                  <th className="px-3 py-3 text-right">{t.colAnswers}</th>
+                  <th className="px-3 py-3">{t.colBacksRivals}</th>
+                  <th className="px-5 py-3">{t.colWhat}</th>
                 </tr>
               </thead>
               <tbody>
                 {overview.gapSources.map((g) => (
                   <tr key={g.domain} className="border-b border-border/60 align-top last:border-b-0">
                     <td className="px-5 py-3 font-medium">{g.domain}</td>
-                    <td className="px-3 py-3 text-muted-foreground">{g.ownerRival ? "Rival's site" : CATEGORY_SHORT[g.category]}</td>
+                    <td className="px-3 py-3 text-muted-foreground">{g.ownerRival ? t.rivalSite : CATEGORY_SHORT[g.category]}</td>
                     <td className="text-numeric px-3 py-3 text-right font-semibold">{g.count}</td>
                     <td className="px-3 py-3 text-muted-foreground">{g.rivals.join(", ")}</td>
                     <td className="px-5 py-3 leading-relaxed text-muted-foreground">{gapAction(g)}</td>

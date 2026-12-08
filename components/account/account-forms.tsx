@@ -12,6 +12,7 @@ import { Panel, PanelHeader } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { AccountFormsCopy } from "@/lib/i18n/workspace-content";
 
 function useToastOnResult(state: AuthResult | null) {
   useEffect(() => {
@@ -21,7 +22,13 @@ function useToastOnResult(state: AuthResult | null) {
   }, [state]);
 }
 
-export function ProfileNameForm({ fullName }: { fullName: string }) {
+export function ProfileNameForm({
+  fullName,
+  labels,
+}: {
+  fullName: string;
+  labels: AccountFormsCopy["name"];
+}) {
   const [state, formAction, pending] = useActionState<
     AuthResult | null,
     FormData
@@ -31,13 +38,13 @@ export function ProfileNameForm({ fullName }: { fullName: string }) {
   return (
     <Panel>
       <PanelHeader
-        title="Your name"
-        description="Shown on every action you take in the audit trail."
+        title={labels.title}
+        description={labels.description}
       />
       <form action={formAction} className="flex flex-col gap-3 p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="fullName" className="text-xs">
-            Full name
+            {labels.label}
           </Label>
           <Input
             id="fullName"
@@ -49,7 +56,7 @@ export function ProfileNameForm({ fullName }: { fullName: string }) {
         </div>
         <div>
           <Button type="submit" size="sm" disabled={pending}>
-            {pending ? "Saving..." : "Save name"}
+            {pending ? labels.saving : labels.save}
           </Button>
         </div>
       </form>
@@ -57,7 +64,7 @@ export function ProfileNameForm({ fullName }: { fullName: string }) {
   );
 }
 
-export function PasswordForm() {
+export function PasswordForm({ labels }: { labels: AccountFormsCopy["password"] }) {
   const [state, formAction, pending] = useActionState<
     AuthResult | null,
     FormData
@@ -67,13 +74,13 @@ export function PasswordForm() {
   return (
     <Panel>
       <PanelHeader
-        title="Password"
-        description="Change the password you were given. Nobody else can read it, including the platform team."
+        title={labels.title}
+        description={labels.description}
       />
       <form action={formAction} className="flex flex-col gap-3 p-4">
         <div className="flex max-w-sm flex-col gap-1.5">
           <Label htmlFor="password" className="text-xs">
-            New password
+            {labels.newLabel}
           </Label>
           <Input
             id="password"
@@ -86,7 +93,7 @@ export function PasswordForm() {
         </div>
         <div className="flex max-w-sm flex-col gap-1.5">
           <Label htmlFor="confirm" className="text-xs">
-            Repeat it
+            {labels.repeatLabel}
           </Label>
           <Input
             id="confirm"
@@ -98,11 +105,11 @@ export function PasswordForm() {
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          At least ten characters. This is the only lock on the workspace.
+          {labels.note}
         </p>
         <div>
           <Button type="submit" size="sm" disabled={pending}>
-            {pending ? "Changing..." : "Change password"}
+            {pending ? labels.changing : labels.change}
           </Button>
         </div>
       </form>

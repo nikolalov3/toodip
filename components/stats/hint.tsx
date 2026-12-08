@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * with aria-describedby, so phones and screen readers get what a title
  * attribute never gave them. Escape, or a tap elsewhere, closes it.
  */
-export function Hint({ text }: { text: string }) {
+export function Hint({ text, label = "What does this mean?" }: { text: string; label?: string }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [alignEnd, setAlignEnd] = useState(false);
@@ -40,7 +40,7 @@ export function Hint({ text }: { text: string }) {
       <button
         ref={button}
         type="button"
-        aria-label="What does this mean?"
+        aria-label={label}
         aria-describedby={id}
         aria-expanded={open}
         onMouseEnter={() => setOpen(true)}

@@ -5,7 +5,13 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-export function CopyBlock({ text }: { text: string }) {
+export function CopyBlock({
+  text,
+  labels = { copy: "Copy", copied: "Copied" },
+}: {
+  text: string;
+  labels?: { copy: string; copied: string };
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
@@ -27,7 +33,7 @@ export function CopyBlock({ text }: { text: string }) {
         }}
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        {copied ? "Copied" : "Copy"}
+        {copied ? labels.copied : labels.copy}
       </Button>
     </div>
   );

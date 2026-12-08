@@ -14,13 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  categoryLabels,
-  emojiPolicyHints,
-  emojiPolicyLabels,
-  toneHints,
-  toneLabels,
-} from "@/lib/labels";
+import type { OnboardingWizardCopy } from "@/lib/i18n/workspace-content";
 import { cn } from "@/lib/utils";
 import type {
   BusinessCategory,
@@ -29,33 +23,20 @@ import type {
   ToneKey,
 } from "@/types/domain";
 
-const STEPS = [
-  {
-    id: "business",
-    title: "The venue",
-    hint: "Facts a reply is allowed to use.",
-  },
-  {
-    id: "voice",
-    title: "Voice",
-    hint: "How it should sound, and what it must never say.",
-  },
-  {
-    id: "policy",
-    title: "Bad reviews",
-    hint: "What happens when someone is angry.",
-  },
-  {
-    id: "approval",
-    title: "Approval",
-    hint: "Where the line between automatic and human sits.",
-  },
-] as const;
+/** Step ids, in order; titles and hints come from the dictionary. */
+const STEPS = ["business", "voice", "policy", "approval"] as const;
 
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
+export function OnboardingWizard({
+  profile,
+  labels,
+}: {
+  profile: BusinessProfile;
+  labels: OnboardingWizardCopy;
+}) {
+  const f = labels.fields;
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [state, formAction, pending] = useActionState<
@@ -66,23 +47,24 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
   useEffect(() => {
     if (!state) return;
     if (state.ok) {
-      toast.success("Setup saved. The workspace is ready.");
+      toast.success(labels.savedToast);
       router.push("/overview");
     } else {
       toast.error(state.message);
     }
-  }, [state, router]);
+  }, [state, router, labels.savedToast]);
 
   const isLast = step === STEPS.length - 1;
 
   return (
     <form action={formAction}>
       <ol className="mb-6 flex flex-wrap gap-2">
-        {STEPS.map((item, index) => {
+        {STEPS.map((id, index) => {
           const done = index < step;
           const current = index === step;
+          const item = labels.steps[index];
           return (
-            <li key={item.id} className="flex-1 min-w-40">
+            <li key={id} className="flex-1 min-w-40">
               <button
                 type="button"
                 onClick={() => setStep(index)}
@@ -116,7 +98,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="name" className="text-xs">
-                Business name
+                {f.name}
               </Label>
               <Input
                 id="name"
@@ -128,7 +110,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="category" className="text-xs">
-                Category
+                {f.category}
               </Label>
               <select
                 id="category"
@@ -136,10 +118,10 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
                 defaultValue={profile.category}
                 className={cn(selectClass, "mt-1.5")}
               >
-                {(Object.keys(categoryLabels) as BusinessCategory[]).map(
+                {(Object.keys(labels.categories) as BusinessCategory[]).map(
                   (category) => (
                     <option key={category} value={category}>
-                      {categoryLabels[category]}
+                      {labels.categories[category]}
                     </option>
                   ),
                 )}
@@ -147,7 +129,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="city" className="text-xs">
-                City
+                {f.city}
               </Label>
               <Input
                 id="city"
@@ -159,7 +141,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="district" className="text-xs">
-                District
+                {f.district}
               </Label>
               <Input
                 id="district"
@@ -170,7 +152,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="address" className="text-xs">
-                Address
+                {f.address}
               </Label>
               <Input
                 id="address"
@@ -181,7 +163,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="description" className="text-xs">
-                What is this place
+                {f.description}
               </Label>
               <Textarea
                 id="description"
@@ -192,7 +174,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
                 required
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                Two sentences. This is the only place a reply can get facts from.
+                {f.descriptionNote}
               </p>
             </div>
           </div>
@@ -202,7 +184,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="tone" className="text-xs">
-                Tone
+                {f.tone}
               </Label>
               <select
                 id="tone"
@@ -210,19 +192,19 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
                 defaultValue={profile.tone}
                 className={cn(selectClass, "mt-1.5")}
               >
-                {(Object.keys(toneLabels) as ToneKey[]).map((tone) => (
+                {(Object.keys(labels.tones) as ToneKey[]).map((tone) => (
                   <option key={tone} value={tone}>
-                    {toneLabels[tone]}
+                    {labels.tones[tone]}
                   </option>
                 ))}
               </select>
               <p className="mt-1 text-xs text-muted-foreground">
-                {toneHints[profile.tone]}
+                {labels.toneHints[profile.tone]}
               </p>
             </div>
             <div>
               <Label htmlFor="emojiPolicy" className="text-xs">
-                Emoji
+                {f.emoji}
               </Label>
               <select
                 id="emojiPolicy"
@@ -230,21 +212,21 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
                 defaultValue={profile.emojiPolicy}
                 className={cn(selectClass, "mt-1.5")}
               >
-                {(Object.keys(emojiPolicyLabels) as EmojiPolicy[]).map(
+                {(Object.keys(labels.emojiPolicies) as EmojiPolicy[]).map(
                   (policy) => (
                     <option key={policy} value={policy}>
-                      {emojiPolicyLabels[policy]}
+                      {labels.emojiPolicies[policy]}
                     </option>
                   ),
                 )}
               </select>
               <p className="mt-1 text-xs text-muted-foreground">
-                {emojiPolicyHints[profile.emojiPolicy]}
+                {labels.emojiPolicyHints[profile.emojiPolicy]}
               </p>
             </div>
             <div>
               <Label htmlFor="signOff" className="text-xs">
-                Sign off
+                {f.signOff}
               </Label>
               <Input
                 id="signOff"
@@ -255,7 +237,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="toneDescriptors" className="text-xs">
-                Tone descriptors, one per line
+                {f.toneDescriptors}
               </Label>
               <Textarea
                 id="toneDescriptors"
@@ -267,7 +249,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="preferredWords" className="text-xs">
-                Phrases to prefer, one per line
+                {f.preferredWords}
               </Label>
               <Textarea
                 id="preferredWords"
@@ -279,7 +261,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="bannedPhrases" className="text-xs">
-                Banned phrases, one per line
+                {f.bannedPhrases}
               </Label>
               <Textarea
                 id="bannedPhrases"
@@ -291,7 +273,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="doNotMention" className="text-xs">
-                Never mention, one per line
+                {f.doNotMention}
               </Label>
               <Textarea
                 id="doNotMention"
@@ -307,7 +289,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
         <div className={cn("flex flex-col gap-4", step !== 2 && "hidden")}>
           <div>
             <Label htmlFor="negativePolicy" className="text-xs">
-              How a negative review gets handled
+              {f.negativePolicy}
             </Label>
             <Textarea
               id="negativePolicy"
@@ -318,14 +300,13 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
               required
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              Written as a rule, not as a wish. This text goes straight into the
-              prompt.
+              {f.negativePolicyNote}
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="escalationEmail" className="text-xs">
-                Escalation email
+                {f.escalationEmail}
               </Label>
               <Input
                 id="escalationEmail"
@@ -337,7 +318,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="escalationPhone" className="text-xs">
-                Escalation phone
+                {f.escalationPhone}
               </Label>
               <Input
                 id="escalationPhone"
@@ -348,8 +329,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Complaints get moved to this contact in the second sentence of the
-            reply. Leave it empty and the reply has nowhere to send anyone.
+            {f.escalationNote}
           </p>
         </div>
 
@@ -357,7 +337,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="autoApproveMinStars" className="text-xs">
-                Auto approve from
+                {f.autoApprove}
               </Label>
               <select
                 id="autoApproveMinStars"
@@ -365,16 +345,16 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
                 defaultValue={String(profile.approvalSettings.autoApproveMinStars)}
                 className={cn(selectClass, "mt-1.5")}
               >
-                {[5, 4, 3].map((value) => (
+                {[5, 4, 3].map((value, index) => (
                   <option key={value} value={value}>
-                    {value} stars and above
+                    {f.starOptions[index]}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <Label htmlFor="draftsPerGeneration" className="text-xs">
-                Drafts per generation
+                {f.drafts}
               </Label>
               <select
                 id="draftsPerGeneration"
@@ -391,7 +371,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
             </div>
             <div>
               <Label htmlFor="primaryLanguage" className="text-xs">
-                Primary language
+                {f.primaryLanguage}
               </Label>
               <select
                 id="primaryLanguage"
@@ -399,8 +379,8 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
                 defaultValue={profile.primaryLanguage}
                 className={cn(selectClass, "mt-1.5")}
               >
-                <option value="pl">Polish</option>
-                <option value="en">English</option>
+                <option value="pl">{f.polish}</option>
+                <option value="en">{f.english}</option>
               </select>
             </div>
           </div>
@@ -414,7 +394,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
               }
               className="size-4 rounded border-input"
             />
-            Any risk flag sends the review to a human
+            {f.riskFlagged}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -425,7 +405,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
               }
               className="size-4 rounded border-input"
             />
-            Nothing publishes without an approval record
+            {f.beforePublish}
           </label>
         </div>
       </Panel>
@@ -439,12 +419,12 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
           onClick={() => setStep((current) => Math.max(0, current - 1))}
         >
           <ArrowLeft className="size-3.5" />
-          Back
+          {labels.back}
         </Button>
 
         {isLast ? (
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving..." : "Finish setup"}
+            {pending ? labels.saving : labels.finish}
           </Button>
         ) : (
           <Button
@@ -453,7 +433,7 @@ export function OnboardingWizard({ profile }: { profile: BusinessProfile }) {
               setStep((current) => Math.min(STEPS.length - 1, current + 1))
             }
           >
-            Continue
+            {labels.continue}
             <ArrowRight className="size-3.5" />
           </Button>
         )}

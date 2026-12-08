@@ -13,7 +13,8 @@ import {
 } from "@/components/common/surfaces";
 import { canEditSettings, requireSession } from "@/lib/auth/session";
 import { PLANS, formatEur } from "@/lib/billing";
-import { formatDate } from "@/lib/format";
+import { fill, formatPanelDate, WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { stripeConfigured } from "@/lib/stripe";
 import { cn } from "@/lib/utils";
 import {
@@ -22,7 +23,9 @@ import {
   syncCheckoutSession,
 } from "@/services/billing";
 
-export const metadata: Metadata = { title: "Billing" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: WORKSPACE_CONTENT[await getPanelLang()].billing.metaTitle };
+}
 
 /** What a workspace can pick today. Starter and Pro are legacy: shown only to a workspace still on one. */
 const SELF_SERVE_PLANS = [PLANS.free, PLANS.visibility, PLANS.unlimited];
@@ -42,10 +45,12 @@ export default async function BillingPage({
     ? await syncCheckoutSession(checkoutSessionId, session.tenantId)
     : false;
 
-  const [snapshot, usage] = await Promise.all([
+  const [snapshot, usage, lang] = await Promise.all([
     getBillingSnapshot(),
     getMeasurementUsage(),
+    getPanelLang(),
   ]);
+  const c = WORKSPACE_CONTENT[lang].billing;
   const stripeReady = stripeConfigured();
   const isAdmin = canEditSettings(session.role);
   const agencyManaged = snapshot.plan === "agency";
@@ -54,62 +59,46 @@ export default async function BillingPage({
   return (
     <>
       <PageHeader
-        title="Billing"
-        description={
-          agencyManaged
-            ? "This workspace is managed by the NotASlop team. Billing happens under the service agreement, not here."
-            : "One subscription, cancel any time. The plan decides how many measurements run a month and whether the monthly report is included."
-        }
+        title={c.title}
+        description={agencyManaged ? c.descriptionAgency : c.description}
       />
 
       {justUpgraded && (
         <div className="mb-4 rounded-md border border-positive/30 bg-positive-soft px-3 py-2.5 text-xs text-positive">
-          Payment confirmed. The {PLANS[snapshot.plan].name} plan is active
-          {measures ? " and measurements are unlocked." : "."}
+          {fill(c.confirmed, { plan: PLANS[snapshot.plan].name })}
+          {measures ? c.confirmedUnlocked : c.confirmedEnd}
         </div>
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard
-          label="Plan"
+          label={c.planLabel}
           value={PLANS[snapshot.plan].name}
           hint={
             snapshot.plan !== snapshot.effectivePlan
-              ? `Subscription ${snapshot.status}, running as ${PLANS[snapshot.effectivePlan].name}`
+              ? fill(c.runningAs, { status: snapshot.status, plan: PLANS[snapshot.effectivePlan].name })
               : snapshot.status === "active" && snapshot.renewsAt
-                ? `Renews ${formatDate(snapshot.renewsAt)}`
-                : "No active subscription"
+                ? fill(c.renews, { date: formatPanelDate(snapshot.renewsAt, lang) })
+                : c.noSubscription
           }
         />
         <MetricCard
-          label="Measurements this month"
-          value={measures ? `${usage.used} / ${usage.limit}` : "Not included"}
-          hint={
-            measures
-              ? "One question asked once is one measurement. Failed executions are not counted."
-              : "Measurements are part of the Visibility and Unlimited plans."
-          }
+          label={c.usageLabel}
+          value={measures ? `${usage.used} / ${usage.limit}` : c.notIncluded}
+          hint={measures ? c.usageHint : c.usageHintLocked}
         />
         <MetricCard
-          label="Monthly report"
-          value={measures ? "Included" : "Not included"}
-          hint={
-            measures
-              ? "Runs automatically at the start of each month. History under Reports."
-              : "Upgrade and the first report runs at the start of next month."
-          }
+          label={c.reportLabel}
+          value={measures ? c.included : c.notIncluded}
+          hint={measures ? c.reportHint : c.reportHintLocked}
         />
       </div>
 
       {!agencyManaged && (
         <Panel className="mt-4">
           <PanelHeader
-            title="Plans"
-            description={
-              stripeReady
-                ? "Payments run through Stripe. Change or cancel whenever you like."
-                : "Payments are not connected on this deployment yet, so the buttons are disabled."
-            }
+            title={c.plansTitle}
+            description={stripeReady ? c.plansDescription : c.plansDescriptionOff}
           />
           <div
             className={cn(
@@ -135,7 +124,7 @@ export default async function BillingPage({
                     <p className="text-numeric text-sm">
                       {plan.priceCents === 0
                         ? "0 €"
-                        : `${formatEur(plan.priceCents)} / mo`}
+                        : `${formatEur(plan.priceCents)} ${c.perMonth}`}
                     </p>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{plan.blurb}</p>
@@ -153,12 +142,13 @@ export default async function BillingPage({
                         plan={plan.id}
                         current={current}
                         stripeReady={stripeReady}
+                        labels={c.actions}
                       />
                     </div>
                   )}
                   {isAdmin && plan.id === "free" && current && (
                     <p className="mt-4 text-center text-xs text-muted-foreground">
-                      Current plan
+                      {c.currentPlan}
                     </p>
                   )}
                 </div>
@@ -171,11 +161,11 @@ export default async function BillingPage({
       {!agencyManaged && isAdmin && (
         <Panel className="mt-4">
           <PanelHeader
-            title="Invoices and payment method"
-            description="Both live in the Stripe customer portal, along with cancelling."
+            title={c.invoicesTitle}
+            description={c.invoicesDescription}
           />
           <div className="p-4">
-            <ManageBillingButton stripeReady={stripeReady} />
+            <ManageBillingButton stripeReady={stripeReady} labels={c.actions} />
           </div>
         </Panel>
       )}

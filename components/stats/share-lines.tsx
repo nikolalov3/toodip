@@ -13,10 +13,13 @@ export function ShareLines({
   points,
   brands,
   ownName,
+  answersLabel = "answers",
 }: {
   points: ShareTimelinePoint[];
   brands: string[];
   ownName: string | null;
+  /** Word after the answer count in the tooltip. */
+  answersLabel?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 720;
@@ -83,7 +86,7 @@ export function ShareLines({
           style={{ left: `${Math.max(10, Math.min(90, (x(hover) / W) * 100))}%`, top: 0, transform: "translate(-50%, 0)" }}
         >
           <div className="mb-1 font-semibold">
-            {hovered.label} · {hovered.runs} answers
+            {hovered.label} · {hovered.runs} {answersLabel}
           </div>
           {brands.map((name, bi) => (
             <div key={name} className="flex items-center gap-2">

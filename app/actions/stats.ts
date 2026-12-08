@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { canEditSettings, requireSession } from "@/lib/auth/session";
+import { WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getServiceClient } from "@/lib/supabase/server";
 
 /**
@@ -13,22 +15,23 @@ import { getServiceClient } from "@/lib/supabase/server";
  * and anon-created rows have no tenant to pass RLS with.
  */
 export async function linkSiteAction(input: unknown): Promise<{ ok: boolean; message: string }> {
+  const m = WORKSPACE_CONTENT[await getPanelLang()].actions.stats;
   const session = await requireSession();
-  if (!canEditSettings(session.role)) return { ok: false, message: "Only an admin can link a website." };
+  if (!canEditSettings(session.role)) return { ok: false, message: m.adminOnly };
   const parsed = z.object({ domain: z.string().trim().min(3).max(200) }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Enter the website address, e.g. brukcafe.pl." };
+  if (!parsed.success) return { ok: false, message: m.enterAddress };
   let domain: string;
   try {
     const raw = parsed.data.domain;
     domain = new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.replace(/^www\./, "").toLowerCase();
   } catch {
-    return { ok: false, message: "That does not look like a website address." };
+    return { ok: false, message: m.notAnAddress };
   }
 
   const admin = getServiceClient();
   const mine = await admin.from("stats_websites").select("id").eq("tenant_id", session.tenantId).limit(1);
-  if (mine.error) return { ok: false, message: "The sites table is not ready yet (stats_link migration)." };
-  if ((mine.data ?? []).length > 0) return { ok: false, message: "This workspace already has a linked website." };
+  if (mine.error) return { ok: false, message: m.tableNotReady };
+  if ((mine.data ?? []).length > 0) return { ok: false, message: m.alreadyLinked };
 
   const unlinked = await admin
     .from("stats_websites")
@@ -43,5 +46,5 @@ export async function linkSiteAction(input: unknown): Promise<{ ok: boolean; mes
     : await admin.from("stats_websites").insert({ tenant_id: session.tenantId, name: session.tenantName, domain, user_id: null });
   if (result.error) return { ok: false, message: result.error.message };
   for (const path of ["/install", "/overview", "/traffic", "/conversions", "/bots"]) revalidatePath(path);
-  return { ok: true, message: match ? "Website linked. Its existing data is visible now." : "Website added. Paste the tracker and open the site." };
+  return { ok: true, message: match ? m.linkedExisting : m.added };
 }

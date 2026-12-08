@@ -8,6 +8,7 @@ import { LanguageToggle } from "@/components/layout/language-toggle";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import type { Session } from "@/lib/auth/session";
+import { WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
 import type { PanelLang } from "@/lib/panel-i18n";
 import type { BusinessProfile } from "@/types/domain";
 
@@ -29,9 +30,10 @@ export function AppShell({
   lang?: PanelLang;
   children: ReactNode;
 }) {
+  const shell = WORKSPACE_CONTENT[lang].appShell;
   const location = profile
     ? [profile.district, profile.city].filter(Boolean).join(", ")
-    : "Setup not finished";
+    : shell.setupNotFinished;
 
   return (
     <div className="min-h-screen bg-background">
@@ -61,12 +63,10 @@ export function AppShell({
           <div className="border-t border-sidebar-border px-3 py-3">
             <div className="rounded-md border border-border bg-card px-2.5 py-2">
               <p className="text-[11px] font-medium">
-                {session.isPlatformAdmin ? "Platform console" : "Setup not finished"}
+                {session.isPlatformAdmin ? shell.platformConsole : shell.setupNotFinished}
               </p>
               <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                {session.isPlatformAdmin
-                  ? "This workspace is not a venue, so the measurement modules are hidden. Open a client workspace."
-                  : "Finish the setup and the measurement modules appear."}
+                {session.isPlatformAdmin ? shell.platformConsoleHint : shell.setupHint}
               </p>
             </div>
           </div>
@@ -75,14 +75,14 @@ export function AppShell({
         {session.isPlatformAdmin && session.workspaces.length > 1 && (
           <div className="border-t border-sidebar-border px-3 py-3">
             <p className="px-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
-              Working in
+              {shell.workingIn}
             </p>
             <Link
               href="/clients"
               className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-2 text-xs transition-colors hover:bg-accent"
             >
               <span className="truncate font-medium">{session.tenantName}</span>
-              <span className="shrink-0 text-muted-foreground">switch</span>
+              <span className="shrink-0 text-muted-foreground">{shell.switch}</span>
             </Link>
           </div>
         )}
@@ -115,6 +115,7 @@ export function AppShell({
               workspaces={session.workspaces}
               activeWorkspaceId={session.tenantId}
               canSwitchWorkspace={session.isPlatformAdmin}
+              labels={WORKSPACE_CONTENT[lang].userMenu}
             />
           </div>
         </header>

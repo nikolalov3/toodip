@@ -1,6 +1,7 @@
 import { Eyebrow, Surface } from "@/components/panel/ui";
 import { WriteNoteButton } from "@/components/visibility/write-note-button";
-import { formatDate } from "@/lib/format";
+import { formatDay, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import type { PanelLang } from "@/lib/panel-i18n";
 import type { AnalystNote } from "@/services/analyst";
 
 /**
@@ -14,25 +15,27 @@ export function AnalystNoteCard({
   canWrite,
   periodLabel,
   seriesId,
+  lang,
 }: {
   note: AnalystNote | null;
   canWrite: boolean;
   periodLabel: string;
   /** The series the summary is about, so "write" writes about the assistant on the page. */
   seriesId?: string;
+  lang: PanelLang;
 }) {
+  const t = VISIBILITY_CONTENT[lang].analyst;
+  const writeCopy = VISIBILITY_CONTENT[lang].writeNote;
   if (!note) {
     return (
       <Surface className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="min-w-0">
-          <Eyebrow>Summary in words</Eyebrow>
+          <Eyebrow>{t.eyebrow}</Eyebrow>
           <p className="mt-1 text-[13.5px] text-muted-foreground">
-            {canWrite
-              ? `No written summary yet for ${periodLabel}. It is worded from the facts on this page; no number in it is invented.`
-              : `No written summary yet for ${periodLabel}. It is written when the report finishes.`}
+            {canWrite ? t.noneCanWrite(periodLabel) : t.noneRead(periodLabel)}
           </p>
         </div>
-        {canWrite && <WriteNoteButton hasNote={false} seriesId={seriesId} />}
+        {canWrite && <WriteNoteButton hasNote={false} seriesId={seriesId} copy={writeCopy} />}
       </Surface>
     );
   }
@@ -43,10 +46,12 @@ export function AnalystNoteCard({
     <Surface className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <Eyebrow>Summary in words · {periodLabel}</Eyebrow>
+          <Eyebrow>
+            {t.eyebrow} · {periodLabel}
+          </Eyebrow>
           <p className="mt-1.5 text-[17px] font-semibold leading-snug tracking-tight">{note.headline}</p>
         </div>
-        {canWrite && <WriteNoteButton hasNote seriesId={seriesId} />}
+        {canWrite && <WriteNoteButton hasNote seriesId={seriesId} copy={writeCopy} />}
       </div>
       <ol className="mt-3.5 flex flex-col gap-2.5">
         {note.points.map((point, index) => (
@@ -75,9 +80,9 @@ export function AnalystNoteCard({
       </ol>
       <p className="mt-3.5 text-[12px] leading-relaxed text-muted-foreground">
         {byRules
-          ? `Written by the panel's own rules on ${formatDate(note.createdAt)} from ${note.facts.length} facts it computed.`
-          : `Worded by DeepSeek on ${formatDate(note.createdAt)} from ${note.facts.length} facts the panel computed. The model saw no raw answers and did no arithmetic; a sentence stating a number that is not in the facts is dropped.`}{" "}
-        Hover a fact id to read the fact.
+          ? t.byRules(formatDay(lang, note.createdAt), note.facts.length)
+          : t.byModel(formatDay(lang, note.createdAt), note.facts.length)}{" "}
+        {t.hover}
       </p>
     </Surface>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { ASSISTANT_COLOR } from "@/components/panel/ui";
+import type { SeriesSwitcherCopy } from "@/lib/i18n/visibility-content";
 import { cn } from "@/lib/utils";
 import type { SeriesSummary } from "@/services/visibility";
 
@@ -14,7 +15,16 @@ import type { SeriesSummary } from "@/services/visibility";
  * being measured come first, older ones (an import, a baseline) sit behind
  * "Earlier measurements".
  */
-export function SeriesSwitcher({ series, defaultId }: { series: SeriesSummary[]; defaultId: string | null }) {
+export function SeriesSwitcher({
+  series,
+  defaultId,
+  copy,
+}: {
+  /** Labels (method and period) already in the page language. */
+  series: SeriesSummary[];
+  defaultId: string | null;
+  copy: SeriesSwitcherCopy;
+}) {
   const pathname = usePathname();
   const params = useSearchParams();
   const selected = params.get("series") ?? defaultId;
@@ -56,7 +66,7 @@ export function SeriesSwitcher({ series, defaultId }: { series: SeriesSummary[];
 
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="text-[12.5px] text-muted-foreground">Assistant</span>
+      <span className="text-[12.5px] text-muted-foreground">{copy.assistant}</span>
       <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-muted/70 p-1">
         {(live.length > 0 ? live : series.slice(0, 1)).map(pill)}
       </div>
@@ -68,7 +78,7 @@ export function SeriesSwitcher({ series, defaultId }: { series: SeriesSummary[];
               earlier.some((s) => s.id === selected) && "font-semibold text-foreground",
             )}
           >
-            Earlier measurements ({earlier.length})
+            {copy.earlier.replace("{n}", String(earlier.length))}
           </summary>
           <ul className="absolute left-0 top-full z-20 mt-1 w-[min(360px,calc(100vw-48px))] rounded-xl border border-border bg-popover p-1.5 shadow-raised">
             {earlier.map((s) => (

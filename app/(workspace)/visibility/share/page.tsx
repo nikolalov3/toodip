@@ -5,10 +5,14 @@ import { EmptyNote, SectionHead } from "@/components/panel/ui";
 import { Bars, Card, Hint, Kpi, Kpis } from "@/components/stats/blocks";
 import { Donut } from "@/components/stats/donut";
 import { ShareLines } from "@/components/stats/share-lines";
+import { methodLabel, periodName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { cn } from "@/lib/utils";
 import { getShareDetail } from "@/services/visibility-share";
 
-export const metadata: Metadata = { title: "Competitors · AI Visibility" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: VISIBILITY_CONTENT[await getPanelLang()].meta.share };
+}
 
 /** The numbered question headers of the old layout, as plain section heads. */
 function QHead({ title, sub, hint }: { step?: number; title: string; sub?: string; hint?: string }) {
@@ -20,13 +24,6 @@ const STATUS_STYLE = {
   flicker: "bg-caution-soft text-caution",
   absent: "bg-critical-soft text-critical",
   single: "bg-muted text-muted-foreground",
-} as const;
-
-const STATUS_LABEL = {
-  reliable: "Reliable",
-  flicker: "Flickering",
-  absent: "Absent",
-  single: "Asked once",
 } as const;
 
 function pct(v: number): string {
@@ -41,7 +38,10 @@ export default async function SharePage({
   const params = await searchParams;
   const rival = typeof params.rival === "string" ? params.rival : undefined;
   const series = typeof params.series === "string" ? params.series : undefined;
-  const d = await getShareDetail(rival, series);
+  const [d, lang] = await Promise.all([getShareDetail(rival, series), getPanelLang()]);
+  const t = VISIBILITY_CONTENT[lang].share;
+  const common = VISIBILITY_CONTENT[lang].common;
+  const STATUS_LABEL = common.statusQuestion;
   const own = d.brands.find((b) => b.isOwn);
   const h2h = d.headToHead;
   const rivalHref = (name: string) => {
@@ -54,52 +54,56 @@ export default async function SharePage({
   return (
     <>
       {!d.hasData ? (
-        <EmptyNote>No measurements yet. Once the first report runs, this view fills in.</EmptyNote>
+        <EmptyNote>{VISIBILITY_CONTENT[lang].frame.noMeasurements}</EmptyNote>
       ) : (
         <>
           <p className="mb-5 text-[13px] text-muted-foreground">
-            <span className="font-medium text-foreground">{d.latestLabel}</span> · {d.method} · <span className="text-numeric">{d.latestRuns}</span> answers ·{" "}
-            {d.dates.length} comparable measurement{d.dates.length === 1 ? "" : "s"}
-            {d.omittedPeriods > 0 ? `, ${d.omittedPeriods} made another way left out` : ""}
+            <span className="font-medium text-foreground">{d.latestPeriod && d.latestLabel ? periodName(lang, d.latestPeriod, d.latestLabel) : d.latestLabel}</span> · {methodLabel(lang, d.method)} · <span className="text-numeric">{d.latestRuns}</span>{" "}
+            {t.answers(d.latestRuns)} · {t.comparable(d.dates.length)}
+            {d.omittedPeriods > 0 ? t.omitted(d.omittedPeriods) : ""}
           </p>
           <Kpis>
-            <Kpi label="Named in answers" value={own ? pct(own.share) : "0%"} highlight hint="Share of answers in the latest measurement that name you. The same number as on the Summary tab." />
-            <Kpi label="Share of voice" value={pct(d.shareOfVoice)} hint="Your mentions as a share of every venue mention in the latest measurement. The same number as on the Summary tab." />
-            <Kpi label="Your rank" value={own ? `#${d.brands.indexOf(own) + 1}` : "—"} hint={`Among ${d.brands.length} venues the assistants name for the same questions. Avg. position when named: ${own?.avgPosition ?? "—"}.`} />
-            <Kpi label="Reliable questions (latest)" value={`${d.stabilitySummary.reliable}/${d.stability.length}`} hint="Questions where every repetition in the latest measurement named you." />
+            <Kpi label={common.namedInAnswers} value={own ? pct(own.share) : "0%"} highlight hint={t.namedHint} />
+            <Kpi label={common.shareOfVoice} value={pct(d.shareOfVoice)} hint={t.sovHint} />
+            <Kpi
+              label={t.yourRank}
+              value={own ? `#${d.brands.indexOf(own) + 1}` : common.none}
+              hint={t.rankHint(d.brands.length, own?.avgPosition ?? common.none)}
+            />
+            <Kpi label={t.reliableLabel} value={`${d.stabilitySummary.reliable}/${d.stability.length}`} hint={t.reliableHint} />
           </Kpis>
 
-          <QHead step={1} title="How is the share moving?" sub="Share of answers naming each venue, one point per measurement made the same way." hint="Answers naming the venue / all category answers in that measurement. A monthly report is one point. Top five rivals of the latest measurement plus you. Measurements made with another model are left out, so every point is comparable." />
+          <QHead step={1} title={t.q1} sub={t.q1Sub} hint={t.q1Hint} />
           <Card>
             {d.timeline.length < 2 ? (
               <p className="mb-3 text-[13px] text-muted-foreground">
-                One measurement with this method so far. The second one draws the trend.
+                {t.oneMeasurement}
               </p>
             ) : null}
             <ShareLines points={d.timeline} brands={d.timelineBrands} ownName={own?.name ?? null} />
           </Card>
 
-          <QHead step={2} title="Who gets named?" sub="Share of all venue mentions in the latest measurement. Your slice highlighted." hint="The ring splits every mention between venues, so slices add up to 100%. The number next to each name is that venue's share of voice." />
+          <QHead step={2} title={t.q2} sub={t.q2Sub} hint={t.q2Hint} />
           <Card>
             <Donut
               slices={d.brands.map((b) => ({ label: b.name, value: b.runs, own: b.isOwn }))}
               center={pct(d.shareOfVoice)}
-              centerLabel="share of voice"
+              centerLabel={t.sovCenter}
               maxSlices={9}
             />
           </Card>
 
-          <QHead step={3} title="Where do I win, where am I missing?" sub="Share per type of customer question. Sorted by your share." hint="Each row is one intent from the battery. Leader = the rival named most often for that intent." />
+          <QHead step={3} title={t.q3} sub={t.q3Sub} hint={t.q3Hint} />
           <Card className="overflow-x-auto p-0">
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  <th className="px-4 py-2.5 font-medium">Question type</th>
-                  <th className="px-3 py-2.5 font-medium">Lang</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Answers</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Your share</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Rank</th>
-                  <th className="px-4 py-2.5 font-medium">Leader</th>
+                  <th className="px-4 py-2.5 font-medium">{t.colType}</th>
+                  <th className="px-3 py-2.5 font-medium">{t.colLang}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t.colAnswers}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t.colShare}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t.colRank}</th>
+                  <th className="px-4 py-2.5 font-medium">{t.colLeader}</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,10 +116,10 @@ export default async function SharePage({
                       {pct(row.ownShare)}
                     </td>
                     <td className="text-numeric px-3 py-2.5 text-right text-muted-foreground">
-                      {row.ownRank ? `#${row.ownRank}/${row.brands}` : "—"}
+                      {row.ownRank ? `#${row.ownRank}/${row.brands}` : common.none}
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground">
-                      {row.leader ? `${row.leader.name} · ${pct(row.leader.share)}` : "—"}
+                      {row.leader ? `${row.leader.name} · ${pct(row.leader.share)}` : common.none}
                     </td>
                   </tr>
                 ))}
@@ -123,42 +127,42 @@ export default async function SharePage({
             </table>
           </Card>
 
-          <QHead step={4} title="Does it differ by assistant and language?" sub="The same questions, split by platform and by the language they were asked in." />
+          <QHead step={4} title={t.q4} sub={t.q4Sub} />
           <div className="grid gap-3 md:grid-cols-2">
             <Card>
-              <p className="mb-3 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">By platform</p>
+              <p className="mb-3 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{t.byPlatform}</p>
               <Bars
                 items={d.byPlatform.map((s) => ({ label: `${s.label}${s.ownRank ? ` · #${s.ownRank}/${s.brands}` : ""}`, value: Math.round(s.ownShare * 100) }))}
-                empty="No data."
+                empty={common.noData}
                 suffix={() => <span className="ml-0.5 font-normal text-muted-foreground">%</span>}
               />
             </Card>
             <Card>
-              <p className="mb-3 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">By language</p>
+              <p className="mb-3 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{t.byLanguage}</p>
               <Bars
                 items={d.byLanguage.map((s) => ({ label: `${s.label}${s.ownRank ? ` · #${s.ownRank}/${s.brands}` : ""}`, value: Math.round(s.ownShare * 100) }))}
-                empty="No data."
+                empty={common.noData}
                 suffix={() => <span className="ml-0.5 font-normal text-muted-foreground">%</span>}
               />
             </Card>
           </div>
 
-          <QHead step={5} title="When I am named, where in the answer?" sub={`Latest measurement: ${d.positions.runs} answers.`} hint="Being first in the answer is worth more than being fifth. Absent = the answer did not name you at all." />
+          <QHead step={5} title={t.q5} sub={t.q5Sub(d.positions.runs)} hint={t.q5Hint} />
           <Card>
             <Bars
               items={[
-                { label: "Named first", value: d.positions.first },
-                { label: "Named second", value: d.positions.second },
-                { label: "Named third", value: d.positions.third },
-                { label: "Named later", value: d.positions.later },
-                { label: "Absent", value: d.positions.absent },
+                { label: t.positions.first, value: d.positions.first },
+                { label: t.positions.second, value: d.positions.second },
+                { label: t.positions.third, value: d.positions.third },
+                { label: t.positions.later, value: d.positions.later },
+                { label: t.positions.absent, value: d.positions.absent },
               ]}
               pct
-              empty="No data."
+              empty={common.noData}
             />
           </Card>
 
-          <QHead step={6} title="Which questions are reliable, which flicker?" sub="Per question, across repetitions in the latest measurement." hint="Reliable = named every time. Flickering = sometimes. Absent = never. Flickering questions are the cheapest wins: the assistant already considers you." />
+          <QHead step={6} title={t.q6} sub={t.q6Sub} hint={t.q6Hint} />
           <Card className="overflow-x-auto p-0">
             <div className="flex flex-wrap gap-2 border-b border-border px-4 py-2.5 text-[12px]">
               {(["reliable", "flicker", "absent", "single"] as const).map((s) => (
@@ -185,7 +189,7 @@ export default async function SharePage({
             </ul>
           </Card>
 
-          <QHead step={7} title="Head to head" sub="Pick a rival. Across every measurement made the same way: the questions they win, and the sources behind them." />
+          <QHead step={7} title={t.q7} sub={t.q7Sub} />
           <Card>
             <div className="mb-4 flex flex-wrap gap-1.5">
               {d.rivals.map((name) => (
@@ -208,35 +212,38 @@ export default async function SharePage({
               <div className="grid gap-5 md:grid-cols-2">
                 <div>
                   <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {h2h.rival} <span className="text-numeric">· {h2h.rivalRuns}</span> vs you <span className="text-numeric">· {h2h.ownRuns}</span> answers
-                    <Hint text="Answers naming each of you, across all measurement days." />
+                    {h2h.rival} <span className="text-numeric">· {h2h.rivalRuns}</span>
+                    {t.vsYou}
+                    <span className="text-numeric">· {h2h.ownRuns}</span>
+                    {t.h2hAnswers}
+                    <Hint text={t.h2hHint} />
                   </p>
                   <div className="mt-3 flex flex-col gap-4">
                     <div>
-                      <p className="mb-1.5 text-[12px] text-critical">They are named, you are not</p>
-                      <Bars items={h2h.rivalOnly.map((r) => ({ label: r.intent, value: r.rivalRuns }))} empty="None. Every question they win, you are in too." muted />
+                      <p className="mb-1.5 text-[12px] text-critical">{t.rivalOnly}</p>
+                      <Bars items={h2h.rivalOnly.map((r) => ({ label: r.intent, value: r.rivalRuns }))} empty={t.rivalOnlyEmpty} muted />
                     </div>
                     <div>
-                      <p className="mb-1.5 text-[12px] text-caution">Both named</p>
-                      <Bars items={h2h.bothPresent.map((r) => ({ label: r.intent, value: r.rivalRuns }))} empty="No shared questions." muted />
+                      <p className="mb-1.5 text-[12px] text-caution">{t.both}</p>
+                      <Bars items={h2h.bothPresent.map((r) => ({ label: r.intent, value: r.rivalRuns }))} empty={t.bothEmpty} muted />
                     </div>
                     <div>
-                      <p className="mb-1.5 text-[12px] text-positive">You are named, they are not</p>
-                      <Bars items={h2h.ownOnly.map((r) => ({ label: r.intent, value: r.ownRuns }))} empty="None yet." />
+                      <p className="mb-1.5 text-[12px] text-positive">{t.ownOnly}</p>
+                      <Bars items={h2h.ownOnly.map((r) => ({ label: r.intent, value: r.ownRuns }))} empty={t.ownOnlyEmpty} />
                     </div>
                   </div>
                 </div>
                 <div>
                   <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Sources behind {h2h.rival}
-                    <Hint text="Domains cited in answers that name the rival. Co-occurrence by answer, not proof the site wrote about them." />
+                    {t.sourcesBehind(h2h.rival)}
+                    <Hint text={t.sourcesBehindHint} />
                   </p>
                   <div className="mt-3">
-                    <Bars items={h2h.rivalSources.map((s) => ({ label: `${s.domain} · ${s.category}`, value: s.count }))} empty="No citations recorded." muted />
+                    <Bars items={h2h.rivalSources.map((s) => ({ label: `${s.domain} · ${s.category}`, value: s.count }))} empty={t.noCitations} muted />
                   </div>
-                  <p className="mt-5 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Sources behind you</p>
+                  <p className="mt-5 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{t.sourcesYou}</p>
                   <div className="mt-3">
-                    <Bars items={h2h.ownSources.map((s) => ({ label: `${s.domain} · ${s.category}`, value: s.count }))} empty="No answer naming you has citations yet." />
+                    <Bars items={h2h.ownSources.map((s) => ({ label: `${s.domain} · ${s.category}`, value: s.count }))} empty={t.sourcesYouEmpty} />
                   </div>
                 </div>
               </div>

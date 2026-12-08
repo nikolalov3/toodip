@@ -8,7 +8,11 @@ import { linkSiteAction } from "@/app/actions/stats";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function LinkSiteForm() {
+export function LinkSiteForm({
+  labels = { placeholder: "e.g. brukcafe.pl", pending: "Linking…", submit: "Link website" },
+}: {
+  labels?: { placeholder: string; pending: string; submit: string };
+}) {
   const router = useRouter();
   const [domain, setDomain] = useState("");
   const [pending, start] = useTransition();
@@ -26,9 +30,9 @@ export function LinkSiteForm() {
         });
       }}
     >
-      <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. brukcafe.pl" className="sm:max-w-xs" />
+      <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder={labels.placeholder} className="sm:max-w-xs" />
       <Button type="submit" disabled={pending || domain.trim().length < 3}>
-        {pending ? "Linking…" : "Link website"}
+        {pending ? labels.pending : labels.submit}
       </Button>
     </form>
   );

@@ -21,6 +21,7 @@ export function QHead({
   hint,
   sub,
   period,
+  hintLabel,
 }: {
   step: number;
   title: string;
@@ -28,6 +29,8 @@ export function QHead({
   sub?: string;
   /** The time frame, shown next to the title ("Last 30 days"). */
   period?: string;
+  /** Accessible name of the "?" button, in the panel language. */
+  hintLabel?: string;
 }) {
   return (
     <div className="mt-10 mb-3.5 flex items-start gap-3">
@@ -38,7 +41,7 @@ export function QHead({
         <p className="text-[17px] font-semibold leading-snug tracking-tight text-foreground">
           {title}
           {period && <span className="ml-2 text-[12px] font-normal text-muted-foreground">{period}</span>}
-          {hint && <Hint text={hint} />}
+          {hint && <Hint text={hint} label={hintLabel} />}
         </p>
         {sub && <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
@@ -63,6 +66,8 @@ export function Kpi({
   deltaUnit = "%",
   deltaLabel = "compared with the 30 days before",
   sub,
+  hintLabel,
+  noPreviousLabel = "No previous period to compare with",
 }: {
   label: ReactNode;
   value: ReactNode;
@@ -76,12 +81,16 @@ export function Kpi({
   deltaLabel?: string;
   /** One short line under the value ("41 of 1203 visitors"). */
   sub?: ReactNode;
+  /** Accessible name of the "?" button, in the panel language. */
+  hintLabel?: string;
+  /** Screen-reader text when there is nothing to compare with. */
+  noPreviousLabel?: string;
 }) {
   return (
     <div className="rounded-xl border border-border/80 bg-card px-4 py-4 shadow-card">
       <p className="text-[12.5px] font-medium text-muted-foreground">
         {label}
-        {hint && <Hint text={hint} />}
+        {hint && <Hint text={hint} label={hintLabel} />}
       </p>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <p
@@ -92,14 +101,24 @@ export function Kpi({
         >
           {value}
         </p>
-        {delta !== undefined && <Delta value={delta} unit={deltaUnit} label={deltaLabel} />}
+        {delta !== undefined && <Delta value={delta} unit={deltaUnit} label={deltaLabel} noPrevious={noPreviousLabel} />}
       </div>
       {sub && <p className="mt-1.5 text-[12px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }
 
-function Delta({ value, unit, label }: { value: number | null; unit: string; label: string }) {
+function Delta({
+  value,
+  unit,
+  label,
+  noPrevious,
+}: {
+  value: number | null;
+  unit: string;
+  label: string;
+  noPrevious: string;
+}) {
   const tone =
     value === null || value === 0 ? "text-muted-foreground" : value > 0 ? "text-positive" : "text-critical";
   const Icon = value === null || value === 0 ? Minus : value > 0 ? ArrowUpRight : ArrowDownRight;
@@ -107,7 +126,7 @@ function Delta({ value, unit, label }: { value: number | null; unit: string; lab
     <span className={cn("text-numeric inline-flex items-center gap-0.5 text-[12px] font-medium", tone)} title={label}>
       <Icon className="size-3" aria-hidden />
       {value === null ? (
-        <span className="sr-only">No previous period to compare with</span>
+        <span className="sr-only">{noPrevious}</span>
       ) : (
         <>
           {value > 0 ? "+" : ""}
@@ -306,7 +325,16 @@ export function Verdict({
 }
 
 /** Shown when a query failed, instead of pretending the site had no traffic. */
-export function ErrorCard({ message }: { message: string }) {
+export function ErrorCard({
+  message,
+  copy = {
+    title: "The latest numbers did not load",
+    retry: "Reload the page in a moment. If it keeps happening, write to us.",
+  },
+}: {
+  message: string;
+  copy?: { title: string; retry: string };
+}) {
   return (
     <div
       role="alert"
@@ -314,20 +342,23 @@ export function ErrorCard({ message }: { message: string }) {
     >
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-critical" aria-hidden />
       <div>
-        <p className="font-semibold text-critical">The latest numbers did not load</p>
-        <p className="mt-0.5 text-foreground">{message} Reload the page in a moment. If it keeps happening, write to us.</p>
+        <p className="font-semibold text-critical">{copy.title}</p>
+        <p className="mt-0.5 text-foreground">
+          {message} {copy.retry}
+        </p>
       </div>
     </div>
   );
 }
 
-export function NoSite() {
+export function NoSite({
+  text = "No website is linked to this workspace yet. Add its address under Install, paste the tracker, and data appears with the first visits.",
+}: {
+  text?: string;
+}) {
   return (
     <Card>
-      <p className="text-[13px] text-muted-foreground">
-        No website is linked to this workspace yet. Add its address under Install, paste the
-        tracker, and data appears with the first visits.
-      </p>
+      <p className="text-[13px] text-muted-foreground">{text}</p>
     </Card>
   );
 }

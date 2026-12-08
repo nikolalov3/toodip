@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
+import type { PeriodPickerCopy } from "@/lib/i18n/visibility-content";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,10 +14,13 @@ import { cn } from "@/lib/utils";
 export function PeriodPicker({
   periods,
   trigger,
+  copy,
 }: {
   periods: Array<{ period: string; label: string; current: boolean }>;
   /** Text of the control when it sits next to a title instead of being the period itself. */
   trigger?: string;
+  /** Words in the page language; English when left out. */
+  copy?: PeriodPickerCopy;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -52,7 +56,7 @@ export function PeriodPicker({
               className={cn("flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-accent", p.current && "bg-accent font-medium")}
             >
               {p.label}
-              {index === 0 && <span className="text-[11.5px] text-muted-foreground">latest</span>}
+              {index === 0 && <span className="text-[11.5px] text-muted-foreground">{copy?.latest ?? "latest"}</span>}
             </Link>
           </li>
         ))}

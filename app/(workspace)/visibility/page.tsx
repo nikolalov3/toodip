@@ -22,6 +22,9 @@ import { ChangesCard } from "@/components/visibility/changes-card";
 import { LoadError, MeasurementLine } from "@/components/visibility/frame";
 import { PlanCard } from "@/components/visibility/plan-card";
 import { buttonVariants } from "@/components/ui/button";
+import { periodName, VISIBILITY_CONTENT, type VisibilityContent } from "@/lib/i18n/visibility-content";
+import { rich } from "@/lib/i18n/visibility-format";
+import { getPanelLang } from "@/lib/panel-lang";
 import { periodKind } from "@/lib/periods";
 import { movement, rangeLabel, wilson } from "@/lib/stats-math";
 import { getUserClient } from "@/lib/supabase/server";
@@ -30,35 +33,25 @@ import { insightsFor } from "@/services/insights";
 import { ASSISTANT_NAME } from "@/services/visibility";
 import { loadVisibilityPage, type PageSearchParams } from "@/services/visibility-page";
 
-export const metadata: Metadata = { title: "AI Visibility" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: VISIBILITY_CONTENT[await getPanelLang()].meta.summary };
+}
 
-function GettingStarted({ canMeasure }: { canMeasure: boolean }) {
-  const steps = [
-    {
-      title: "Save your question set",
-      body: "A proposed list of the questions your customers ask AI assistants. Review, edit, import your own, then save.",
-    },
-    {
-      title: "Run the first measurement",
-      body: "Every question is asked with web search on, twice, and the answers are kept as evidence. A few minutes.",
-    },
-    {
-      title: "Read the next report",
-      body: "One measurement is a snapshot; two are a trend. Fix what the results point to and the next report shows whether it worked.",
-    },
-  ];
+function GettingStarted({ canMeasure, content }: { canMeasure: boolean; content: VisibilityContent }) {
+  const t = content.summary;
+  const steps = t.steps;
   return (
     <Surface className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div>
-          <p className="text-[15px] font-semibold">Getting started</p>
+          <p className="text-[15px] font-semibold">{t.gettingStarted}</p>
           <p className="text-[13px] text-muted-foreground">
-            {canMeasure ? "Three steps to your first visibility score." : "How a workspace gets its first visibility score."}
+            {canMeasure ? t.gettingStartedCan : t.gettingStartedCannot}
           </p>
         </div>
         {canMeasure && (
           <Link href="/visibility/setup" className={buttonVariants({ size: "sm" })}>
-            Set up the questions
+            {content.common.setUpQuestions}
           </Link>
         )}
       </div>
@@ -76,10 +69,16 @@ function GettingStarted({ canMeasure }: { canMeasure: boolean }) {
 }
 
 export default async function VisibilitySummaryPage({ searchParams }: { searchParams: PageSearchParams }) {
-  const { session, profile, overview, query, canMeasure, isAdmin } = await loadVisibilityPage(searchParams);
+  const [{ session, profile, overview, query, canMeasure, isAdmin }, lang] = await Promise.all([
+    loadVisibilityPage(searchParams),
+    getPanelLang(),
+  ]);
+  const content = VISIBILITY_CONTENT[lang];
+  const t = content.summary;
+  const common = content.common;
 
-  if (overview.error) return <LoadError message={overview.error} />;
-  if (!overview.hasData || !overview.current) return <GettingStarted canMeasure={canMeasure} />;
+  if (overview.error) return <LoadError message={overview.error} lang={lang} />;
+  if (!overview.hasData || !overview.current) return <GettingStarted canMeasure={canMeasure} content={content} />;
 
   const current = overview.current;
   const m = overview.metrics;
@@ -92,117 +91,135 @@ export default async function VisibilitySummaryPage({ searchParams }: { searchPa
   const color = ASSISTANT_COLOR[current.platform];
   const assistant = ASSISTANT_NAME[current.platform];
   const leader = overview.leaderboard.find((row) => !row.isOwn) ?? null;
-  const insights = insightsFor({ assistants: [overview] });
+  const insights = insightsFor({ assistants: [overview] }, lang);
+  const panel = content.panel;
   const note = await latestAnalystNote(await getUserClient(), session.tenantId, current.period, current.method.key);
+  const periodLabel = periodName(lang, current.period, current.label);
 
   return (
     <>
-      <MeasurementLine overview={overview} profile={profile} />
+      <MeasurementLine overview={overview} profile={profile} lang={lang} />
 
       <StatGrid>
         <StatTile
-          label="Named in answers"
+          label={common.namedInAnswers}
           value={pct(m.brandMentionRate)}
           accent
-          hint="Share of answers in this measurement that name you. Questions that name you themselves are left out. The band under the number is the range the true rate plausibly lies in: asked again, the assistant answers a little differently."
+          hint={t.namedHint}
           aside={
             <>
-              {previous && changes?.scoreDelta !== null && changes?.scoreDelta !== undefined && <Delta value={changes.scoreDelta} />}
-              <VerdictChip verdict={verdict} />
+              {previous && changes?.scoreDelta !== null && changes?.scoreDelta !== undefined && <Delta value={changes.scoreDelta} unit={panel.pts} />}
+              <VerdictChip verdict={verdict} copy={panel.verdict} />
             </>
           }
           sub={
-            <>
-              <span className="text-numeric">{k}</span> of <span className="text-numeric">{n}</span> answers · plausibly {rangeLabel(range)}
-            </>
+            rich(common.answersPlausibly(n), {
+              k: <span className="text-numeric">{k}</span>,
+              n: <span className="text-numeric">{n}</span>,
+              range: rangeLabel(range),
+            })
           }
         >
-          <RangeBar value={m.brandMentionRate} low={range.low} high={range.high} color={color} className="mt-3" />
+          <RangeBar
+            value={m.brandMentionRate}
+            low={range.low}
+            high={range.high}
+            color={color}
+            className="mt-3"
+            label={panel.range(pct(m.brandMentionRate), pct(range.low), pct(range.high))}
+          />
         </StatTile>
         <StatTile
-          label="Share of voice"
+          label={common.shareOfVoice}
           value={pct(m.shareOfVoice)}
-          hint="Your mentions as a share of every venue mention in the answers. Moves when rivals gain or lose, not only when you do."
-          aside={previous && changes?.sovDelta !== null && changes?.sovDelta !== undefined ? <Delta value={changes.sovDelta} /> : undefined}
+          hint={t.sovHint}
+          aside={previous && changes?.sovDelta !== null && changes?.sovDelta !== undefined ? <Delta value={changes.sovDelta} unit={panel.pts} /> : undefined}
           sub={
-            <>
-              of <span className="text-numeric">{overview.totalAppearances}</span> venue mentions across <span className="text-numeric">{m.sovBrands}</span> venues
-            </>
+            rich(t.sovSub(overview.totalAppearances, m.sovBrands), {
+              total: <span className="text-numeric">{overview.totalAppearances}</span>,
+              brands: <span className="text-numeric">{m.sovBrands}</span>,
+            })
           }
         />
         <StatTile
-          label="Rank"
+          label={t.rank}
           value={
             m.sovRank ? (
               <>
                 #{m.sovRank}
-                <span className="text-[17px] font-medium text-muted-foreground"> of {m.sovBrands}</span>
+                <span className="text-[17px] font-medium text-muted-foreground">{rich(t.rankOf, { n: m.sovBrands })}</span>
               </>
             ) : (
-              "—"
+              common.none
             )
           }
-          hint="Your position among every venue the assistant names for the same questions, by how many answers name each."
+          hint={t.rankHint}
           sub={
             leader
               ? m.sovRank === 1
-                ? `Next: ${leader.name}, ${pct(leader.share)} of answers`
-                : `Leader: ${leader.name}, ${pct(leader.share)} of answers`
-              : "No other venue named"
+                ? t.rankNext(leader.name, pct(leader.share))
+                : t.rankLeader(leader.name, pct(leader.share))
+              : t.rankNone
           }
         />
         <StatTile
-          label="Own site cited"
+          label={t.cited}
           value={<span className={m.citationRate > 0 ? "text-positive" : "text-critical"}>{pct(m.citationRate)}</span>}
-          hint="Share of answers citing your website or profiles as a source. Assistants recommend from pages they can quote."
+          hint={t.citedHint}
           sub={
             m.citationRate > 0
               ? m.ownCitedSources.slice(0, 2).join(", ")
               : overview.ownSources.length > 0
-                ? `Quoted instead: ${overview.ownSources.slice(0, 2).map((s) => s.domain).join(", ")}`
-                : "Named from memory, nothing to quote"
+                ? t.citedInstead(overview.ownSources.slice(0, 2).map((s) => s.domain).join(", "))
+                : t.citedMemory
           }
         />
       </StatGrid>
 
       <SectionHead
-        title={periodKind(current.period) === "week" ? "What this week's measurement says" : "What this measurement says"}
-        sub={`Worked out by rules from the ${n} ${assistant} answers: every comparison is first checked against chance.`}
+        title={periodKind(current.period) === "week" ? t.saysWeek : t.says}
+        sub={t.saysSub(n, assistant)}
         action={
           <Link href="/report" className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
-            The full report, all assistants and traffic <ArrowRight className="size-3.5" aria-hidden />
+            {t.fullReport} <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         }
         className="mt-8"
       />
-      <InsightList insights={insights} limit={4} columns={2} />
+      <InsightList insights={insights} copy={panel} limit={4} columns={2} />
 
       {(note || isAdmin) && (
         <div className="mt-3">
-          <AnalystNoteCard note={note} canWrite={isAdmin} periodLabel={current.label} seriesId={current.seriesId} />
+          <AnalystNoteCard note={note} canWrite={isAdmin} periodLabel={periodLabel} seriesId={current.seriesId} lang={lang} />
         </div>
       )}
 
       <SectionHead
-        title="Is it moving?"
-        sub="One point per measurement. The band is the range the true value plausibly lies in; a move inside the band is noise."
-        hint="Measurements made another way (another assistant, another model, an import) are drawn as thin dashed lines and never compared with the one on this page."
+        title={t.moving}
+        sub={t.movingSub}
+        hint={t.movingHint}
       />
       <div className="flex min-w-0 flex-col gap-3">
         <Surface className="min-w-0 p-5">
-          <Eyebrow>Named in answers over time</Eyebrow>
+          <Eyebrow>{t.namedOverTime}</Eyebrow>
           <div className="mt-3">
-            <TrendLines points={overview.timeline} selectedSeriesId={current.seriesId} />
+            <TrendLines points={overview.timeline} selectedSeriesId={current.seriesId} lang={lang} />
           </div>
         </Surface>
         <div className="min-w-0">
           {changes ? (
-            <ChangesCard changes={changes} currentLabel={current.label} currentRuns={current.categoryRuns} method={current.method} />
+            <ChangesCard
+              changes={changes}
+              currentLabel={periodLabel}
+              currentRuns={current.categoryRuns}
+              method={current.method}
+              lang={lang}
+            />
           ) : (
             <Surface className="h-full p-5">
-              <Eyebrow>Since the last measurement</Eyebrow>
+              <Eyebrow>{common.sinceLastMeasurement}</Eyebrow>
               <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-                This is the first measurement: {pct(m.brandMentionRate)} in {current.label} is your baseline. The next report draws the comparison here.
+                {t.baseline(pct(m.brandMentionRate), periodLabel)}
               </p>
             </Surface>
           )}
@@ -210,15 +227,15 @@ export default async function VisibilitySummaryPage({ searchParams }: { searchPa
       </div>
 
       <SectionHead
-        title="What to do first"
-        sub="The moves with the most answers at stake, from this measurement."
+        title={t.whatFirst}
+        sub={t.whatFirstSub}
         action={
           <Link href={`/visibility/actions${query}`} className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
-            The whole plan and the change log <ArrowRight className="size-3.5" aria-hidden />
+            {t.wholePlan} <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         }
       />
-      <PlanCard actions={overview.actions.slice(0, 3)} categoryRuns={current.categoryRuns} query={query} compact />
+      <PlanCard actions={overview.actions.slice(0, 3)} categoryRuns={current.categoryRuns} query={query} compact lang={lang} />
     </>
   );
 }

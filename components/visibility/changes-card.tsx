@@ -1,10 +1,11 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
 import { Surface } from "@/components/panel/ui";
+import { methodLabel, periodName, VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import type { PanelLang } from "@/lib/panel-i18n";
 import { cn } from "@/lib/utils";
 import type { ChangeSummary, IntentStatus, MethodMeta } from "@/services/visibility";
 
-const STATUS_LABEL: Record<IntentStatus, string> = { none: "Absent", flicker: "Flickering", present: "Present" };
 const STATUS_CLASS: Record<IntentStatus, string> = {
   none: "text-critical",
   flicker: "text-caution",
@@ -56,20 +57,30 @@ export function ChangesCard({
   currentLabel,
   currentRuns,
   method,
+  lang,
 }: {
   changes: ChangeSummary;
   currentLabel: string;
   currentRuns: number;
   method: MethodMeta;
+  lang: PanelLang;
 }) {
+  const t = VISIBILITY_CONTENT[lang].changes;
+  const common = VISIBILITY_CONTENT[lang].common;
+  const STATUS_LABEL: Record<IntentStatus, string> = common.statusIntent;
+  const pts = t.pointsSuffix;
   if (!changes.comparable) {
     return (
       <Surface className="h-full p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Since the last measurement</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{common.sinceLastMeasurement}</p>
         <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
           {changes.otherMethodPrevious
-            ? `The previous measurement (${changes.otherMethodPrevious.label}) was made with ${changes.otherMethodPrevious.method}, this one with ${method.label}. Numbers from different methods are not compared. The next measurement made this way draws the comparison here.`
-            : "No earlier measurement made the same way yet. The next one draws the comparison here."}
+            ? t.otherMethod(
+                periodName(lang, changes.otherMethodPrevious.period, changes.otherMethodPrevious.label),
+                methodLabel(lang, changes.otherMethodPrevious.method),
+                methodLabel(lang, method.label),
+              )
+            : t.noEarlier}
         </p>
       </Surface>
     );
@@ -79,7 +90,7 @@ export function ChangesCard({
   const more = (n: number, shown: number) =>
     n > shown ? (
       <li key="more" className="text-[12px] text-muted-foreground">
-        and {n - shown} more
+        {t.more(n - shown)}
       </li>
     ) : null;
   const SHOW = 4;
@@ -96,31 +107,31 @@ export function ChangesCard({
     <Surface className="h-full p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Since {prev.label}
+          {t.since(periodName(lang, prev.period, prev.label))}
         </p>
         <p className="text-[12px] text-muted-foreground">
-          {method.label}, ×{method.reps} per question · {prev.categoryRuns} → {currentRuns} answers · now {currentLabel}
+          {t.methodLine(methodLabel(lang, method.label), method.reps, prev.categoryRuns, currentRuns, currentLabel)}
         </p>
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-border px-3 py-2.5">
-          <p className="text-[12px] text-muted-foreground">Named in answers</p>
+          <p className="text-[12px] text-muted-foreground">{common.namedInAnswers}</p>
           <p className="text-numeric mt-0.5 text-[20px] font-semibold leading-none tracking-tight">
             {pct(changes.scoreBefore ?? 0)} <span className="text-muted-foreground">→</span>{" "}
             {pct((changes.scoreBefore ?? 0) + (changes.scoreDelta ?? 0) / 100)}
             <span className="ml-2 align-middle">
-              <Delta value={changes.scoreDelta ?? 0} />
+              <Delta value={changes.scoreDelta ?? 0} suffix={pts} />
             </span>
           </p>
         </div>
         <div className="rounded-lg border border-border px-3 py-2.5">
-          <p className="text-[12px] text-muted-foreground">Share of voice</p>
+          <p className="text-[12px] text-muted-foreground">{common.shareOfVoice}</p>
           <p className="text-numeric mt-0.5 text-[20px] font-semibold leading-none tracking-tight">
             {pct(changes.sovBefore ?? 0)} <span className="text-muted-foreground">→</span>{" "}
             {pct((changes.sovBefore ?? 0) + (changes.sovDelta ?? 0) / 100)}
             <span className="ml-2 align-middle">
-              <Delta value={changes.sovDelta ?? 0} />
+              <Delta value={changes.sovDelta ?? 0} suffix={pts} />
             </span>
           </p>
         </div>
@@ -128,11 +139,11 @@ export function ChangesCard({
 
       {quiet ? (
         <p className="mt-4 text-[13px] text-muted-foreground">
-          No movement beyond the noise between two repetitions: the same question types, rivals and sources as last time.
+          {t.quiet}
         </p>
       ) : (
         <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-3">
-          <Column title="Question types that moved" empty="Every question type kept its status.">
+          <Column title={t.intentsTitle} empty={t.intentsEmpty}>
             {[
               ...changes.intents.slice(0, SHOW).map((row) => (
                 <li key={row.name} className="flex min-w-0 items-baseline justify-between gap-2">
@@ -150,7 +161,7 @@ export function ChangesCard({
             ]}
           </Column>
 
-          <Column title="Rivals moving" empty="No rival moved more than a tenth of the answers.">
+          <Column title={t.rivalsTitle} empty={t.rivalsEmpty}>
             {[
               ...changes.brands
                 .filter((b) => !b.isOwn)
@@ -169,11 +180,11 @@ export function ChangesCard({
             ]}
           </Column>
 
-          <Column title="Questions won and lost" empty="No question flipped between named and absent.">
+          <Column title={t.questionsTitle} empty={t.questionsEmpty}>
             {[
               ...changes.questionsWon.slice(0, SHOW).map((row) => (
                 <li key={`w-${row.text}`} className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0 text-[11px] font-medium uppercase text-positive">won</span>
+                  <span className="shrink-0 text-[11px] font-medium uppercase text-positive">{t.won}</span>
                   <span className="min-w-0 truncate" title={row.text}>
                     {row.text}
                   </span>
@@ -184,7 +195,7 @@ export function ChangesCard({
               )),
               ...changes.questionsLost.slice(0, SHOW).map((row) => (
                 <li key={`l-${row.text}`} className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0 text-[11px] font-medium uppercase text-critical">lost</span>
+                  <span className="shrink-0 text-[11px] font-medium uppercase text-critical">{t.lost}</span>
                   <span className="min-w-0 truncate" title={row.text}>
                     {row.text}
                   </span>
@@ -201,13 +212,13 @@ export function ChangesCard({
 
       {(changes.backingBefore.length > 0 || changes.backingAfter.length > 0) && (
         <p className="mt-4 text-[13px]">
-          <span className="font-medium">Behind your mentions:</span>{" "}
+          <span className="font-medium">{t.behind}</span>{" "}
           <span className="text-muted-foreground">
-            {changes.backingBefore.length > 0 ? changes.backingBefore.map((s) => `${s.domain} (${s.count})`).join(", ") : "nothing cited at your items"}
+            {changes.backingBefore.length > 0 ? changes.backingBefore.map((s) => `${s.domain} (${s.count})`).join(", ") : t.nothingCited}
           </span>{" "}
           <span className="text-muted-foreground">→</span>{" "}
-          {changes.backingAfter.length > 0 ? changes.backingAfter.map((s) => `${s.domain} (${s.count})`).join(", ") : "nothing cited at your items"}
-          <span className="ml-1.5 text-[12px] text-muted-foreground">(footnotes at the items naming you, then and now)</span>
+          {changes.backingAfter.length > 0 ? changes.backingAfter.map((s) => `${s.domain} (${s.count})`).join(", ") : t.nothingCited}
+          <span className="ml-1.5 text-[12px] text-muted-foreground">{t.behindNote}</span>
         </p>
       )}
 
@@ -215,13 +226,13 @@ export function ChangesCard({
         <p className="mt-3 text-[12.5px] text-muted-foreground">
           {changes.newSources.length > 0 && (
             <>
-              <span className="font-medium text-foreground">New sources the assistants read:</span>{" "}
+              <span className="font-medium text-foreground">{t.newSources}</span>{" "}
               {changes.newSources.map((s) => `${s.domain} (${s.count})`).join(", ")}.{" "}
             </>
           )}
           {changes.goneSources.length > 0 && (
             <>
-              <span className="font-medium text-foreground">No longer cited:</span>{" "}
+              <span className="font-medium text-foreground">{common.noLongerCited}</span>{" "}
               {changes.goneSources.map((s) => `${s.domain} (${s.count})`).join(", ")}.
             </>
           )}

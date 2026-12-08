@@ -4,78 +4,89 @@ import { PageHeader } from "@/components/common/surfaces";
 import { Bars, Card, ErrorCard, Kpi, Kpis, NoSite, QHead } from "@/components/stats/blocks";
 import { TrendChart } from "@/components/stats/trend-chart";
 import { WebsiteTabs } from "@/components/stats/website-tabs";
+import { fill, WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getStatsSnapshot } from "@/services/stats";
 
-export const metadata: Metadata = { title: "Website traffic" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: WORKSPACE_CONTENT[await getPanelLang()].overview.metaTitle };
+}
 
 export default async function OverviewPage() {
-  const s = await getStatsSnapshot();
-  const period = `Last ${s.days} days`;
-  const compare = `compared with the ${s.days} days before`;
+  const [s, lang] = await Promise.all([getStatsSnapshot(), getPanelLang()]);
+  const t = WORKSPACE_CONTENT[lang];
+  const c = t.overview;
+  const days = { days: s.days };
+  const period = fill(t.common.lastDays, days);
+  const compare = fill(t.common.comparedWith, days);
+  const kpi = { hintLabel: t.common.hintLabel, noPreviousLabel: t.common.noPrevious };
   return (
     <>
-      <PageHeader title="Website" description={s.site ? `Traffic on ${s.site.domain ?? s.site.name}: how many people, from where, and what they open.` : "Traffic, sources and conversions of your website."} />
-      <WebsiteTabs />
-      {s.error && <ErrorCard message={s.error} />}
+      <PageHeader title={c.title} description={s.site ? fill(c.descriptionSite, { site: s.site.domain ?? s.site.name }) : c.descriptionNoSite} />
+      <WebsiteTabs labels={t.websiteTabs} />
+      {s.error && <ErrorCard message={s.error} copy={t.common.error} />}
       {!s.site ? (
-        s.error ? null : <NoSite />
+        s.error ? null : <NoSite text={t.common.noSite} />
       ) : (
         <>
           <Kpis cols={5}>
             <Kpi
-              label={`Page views · ${s.days} days`}
+              {...kpi}
+              label={fill(c.pageviewsLabel, days)}
               value={s.pageviews}
               delta={s.delta.pageviews}
               deltaLabel={compare}
-              hint={`Every page opened on the site in the last ${s.days} days, including moves between pages. The small number is the change against the ${s.days} days before.`}
+              hint={fill(c.pageviewsHint, days)}
             />
             <Kpi
-              label={`Unique visitors · ${s.days} days`}
+              {...kpi}
+              label={fill(c.uniquesLabel, days)}
               value={s.uniques}
               delta={s.delta.uniques}
               deltaLabel={compare}
-              hint={`Distinct people in the last ${s.days} days. Cookieless: a random id kept in the browser, no personal data, separate per site.`}
+              hint={fill(c.uniquesHint, days)}
             />
             <Kpi
-              label={<>From AI · {s.fromAiPct}%</>}
+              {...kpi}
+              label={<>{c.fromAiLabel} · {s.fromAiPct}%</>}
               value={s.fromAi}
               highlight
               delta={s.delta.fromAi}
               deltaLabel={compare}
-              hint={`Page views in the last ${s.days} days that came from AI assistants (ChatGPT, Perplexity, Gemini, Claude and others), recognised by the referrer.`}
+              hint={fill(c.fromAiHint, days)}
             />
             <Kpi
-              label={`Conversions · ${s.days} days`}
+              {...kpi}
+              label={fill(t.common.conversionsDays, days)}
               value={s.conversions}
               highlight
               delta={s.delta.conversions}
               deltaLabel={compare}
-              hint="Clicks that mean something: phone, directions, Instagram, Facebook, reservation, CTA buttons. Section reaches are counted separately as engagement."
+              hint={c.conversionsHint}
             />
             <Kpi
-              label="Conversion rate"
+              {...kpi}
+              label={t.common.conversionRate}
               value={`${s.conversionRate}%`}
               delta={s.delta.conversionRate}
-              deltaUnit=" pts"
+              deltaUnit={t.common.pts}
               deltaLabel={compare}
-              sub={`${s.convertingVisitors} of ${s.uniques} visitors`}
-              hint={`Visitors who made at least one of those clicks, out of all unique visitors in the last ${s.days} days. The change is in percentage points.`}
+              sub={fill(t.common.ofVisitors, { n: s.convertingVisitors, total: s.uniques })}
+              hint={fill(c.rateHint, days)}
             />
           </Kpis>
           {s.truncated && (
-            <p className="mt-2 text-[12px] text-muted-foreground">
-              A busy site: the oldest days of the comparison period were cut off, so the changes shown are approximate.
-            </p>
+            <p className="mt-2 text-[12px] text-muted-foreground">{c.truncated}</p>
           )}
 
-          <QHead step={1} title="How many people, and from where?" period={period} sub="Page views day by day. Blue = from AI, grey = everything else." hint={`The same ${s.days} days as the numbers above. Hover or tap a day, or focus the chart and use the arrow keys.`} />
+          <QHead step={1} title={c.q1Title} period={period} sub={c.q1Sub} hint={fill(c.q1Hint, days)} hintLabel={t.common.hintLabel} />
           <Card>
-            <TrendChart points={s.trend} />
+            <TrendChart points={s.trend} labels={t.trendChart} />
           </Card>
 
-          <QHead step={2} title="Which pages get the traffic?" period={period} sub="Most opened pages." />
+          <QHead step={2} title={c.q2Title} period={period} sub={c.q2Sub} />
           <Card>
-            <Bars items={s.pages} muted empty="No data yet. Paste the tracker and open the site." />
+            <Bars items={s.pages} muted empty={c.q2Empty} />
           </Card>
         </>
       )}

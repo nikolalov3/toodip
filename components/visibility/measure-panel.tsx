@@ -15,6 +15,8 @@ import {
 import { Panel, PanelHeader } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
 import { RUN_COST_ESTIMATE_USD } from "@/lib/billing";
+import type { MeasurePanelCopy } from "@/lib/i18n/visibility-content";
+import { fill, plural } from "@/lib/i18n/visibility-format";
 import { cn } from "@/lib/utils";
 import type { PromptProposal } from "@/services/measurement";
 
@@ -87,6 +89,7 @@ export function MeasurePanel({
   runsUsed,
   runsLimit,
   googleAvailable = false,
+  copy,
 }: {
   prompts: BatteryPrompt[];
   suggestions: PromptProposal[];
@@ -99,7 +102,11 @@ export function MeasurePanel({
   runsLimit: number;
   /** Whether Google AI can be asked from this server, next to ChatGPT. */
   googleAvailable?: boolean;
+  /** The panel's words, in its language. */
+  copy: MeasurePanelCopy;
 }) {
+  const questionsWord = (n: number) => plural(n, copy.questionForms);
+  const runsWord = (n: number) => plural(n, copy.runForms);
   const router = useRouter();
   const intents = useMemo(
     () => [...new Set(prompts.map((prompt) => prompt.intent))],
@@ -148,7 +155,7 @@ export function MeasurePanel({
     const text = await file.text();
     const parsed = parseCsv(text);
     if (parsed.length === 0) {
-      toast.error("No questions found in that file.");
+      toast.error(copy.noQuestionsInFile);
       return;
     }
     const header = parsed[0].map((cell) => cell.trim().toLowerCase());
@@ -179,11 +186,11 @@ export function MeasurePanel({
       });
     }
     if (imported.length === 0) {
-      toast.error("Every line was empty, too short, or already in the table.");
+      toast.error(copy.allLinesSkipped);
       return;
     }
     setRows((current) => [...current, ...imported]);
-    toast.success(`${imported.length} question${imported.length === 1 ? "" : "s"} imported. Check intents, then save.`);
+    toast.success(fill(copy.imported, { n: imported.length, questions: questionsWord(imported.length) }));
   }
 
   function updateRow(index: number, patch: Partial<PromptProposal>) {
@@ -211,22 +218,20 @@ export function MeasurePanel({
       });
       setGenerating(false);
       if (!result.ok) {
-        toast.error(result.message ?? "Generation failed.");
+        toast.error(result.message ?? copy.generationFailed);
         return;
       }
       setRows(result.proposals);
       setGenerated(true);
       toast[result.source === "templates" ? "warning" : "success"](
         result.message ??
-          `${result.proposals.length} questions written for your business.`,
+          fill(copy.written, { n: result.proposals.length, questions: questionsWord(result.proposals.length) }),
       );
     }
 
     async function save() {
       if (invalid > 0) {
-        toast.error(
-          `${invalid} row${invalid === 1 ? "" : "s"} need a question (8+ characters), an intent and a two-letter language.`,
-        );
+        toast.error(fill(copy.invalidRows, { n: invalid, rows: plural(invalid, copy.invalidRowsForms) }));
         return;
       }
       setSaving(true);
@@ -252,16 +257,14 @@ export function MeasurePanel({
     return (
       <Panel>
         <PanelHeader
-          title={editing ? "Edit your question battery" : "Set up your question battery"}
+          title={editing ? copy.titleEdit : copy.titleSetup}
           description={
-            editing
-              ? "Change, add or import questions. Lines you remove stop being asked from the next measurement; saved history stays."
-              : "The questions your customers ask AI assistants before choosing. Edit any line, add your own, remove what does not fit. Nothing runs until you save."
+            editing ? copy.descEdit : copy.descSetup
           }
           action={
             editing ? (
               <Button size="sm" variant="ghost" disabled={saving} onClick={() => setEditing(false)}>
-                Cancel
+                {copy.cancel}
               </Button>
             ) : undefined
           }
@@ -270,18 +273,18 @@ export function MeasurePanel({
         {canGenerate && (
           <div className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3">
             <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-xs text-muted-foreground">
-              Your website (optional — sharpens the questions)
+              {copy.websiteLabel}
               <input
                 type="url"
                 value={websiteUrl}
                 onChange={(event) => setWebsiteUrl(event.target.value)}
-                placeholder="https://yourvenue.com"
+                placeholder={copy.websitePlaceholder}
                 disabled={generating || saving}
                 className={FIELD}
               />
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              How many
+              {copy.howMany}
               <select
                 value={count}
                 onChange={(event) => setCount(Number(event.target.value))}
@@ -302,11 +305,7 @@ export function MeasurePanel({
               onClick={generate}
             >
               <Sparkles className="size-3.5" />
-              {generating
-                ? "Writing questions…"
-                : generated
-                  ? "Regenerate"
-                  : "Generate with AI"}
+              {generating ? copy.writing : generated ? copy.regenerate : copy.generate}
             </Button>
           </div>
         )}
@@ -316,10 +315,10 @@ export function MeasurePanel({
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="w-8 px-4 py-2 font-medium">#</th>
-                <th className="px-2 py-2 font-medium">Question</th>
-                <th className="w-44 px-2 py-2 font-medium">Intent</th>
-                <th className="w-16 px-2 py-2 font-medium">Lang</th>
-                <th className="w-20 px-2 py-2 text-center font-medium">Branded</th>
+                <th className="px-2 py-2 font-medium">{copy.colQuestion}</th>
+                <th className="w-44 px-2 py-2 font-medium">{copy.colIntent}</th>
+                <th className="w-16 px-2 py-2 font-medium">{copy.colLang}</th>
+                <th className="w-20 px-2 py-2 text-center font-medium">{copy.colBranded}</th>
                 <th className="w-10 px-2 py-2" />
               </tr>
             </thead>
@@ -344,8 +343,8 @@ export function MeasurePanel({
                       <input
                         value={row.text}
                         onChange={(event) => updateRow(index, { text: event.target.value })}
-                        placeholder="What would a customer ask an AI assistant?"
-                        aria-label={`Question ${index + 1}`}
+                        placeholder={copy.questionPlaceholder}
+                        aria-label={`${copy.ariaQuestion} ${index + 1}`}
                         disabled={saving}
                         className={FIELD}
                       />
@@ -354,8 +353,8 @@ export function MeasurePanel({
                       <input
                         value={row.intent}
                         onChange={(event) => updateRow(index, { intent: event.target.value })}
-                        placeholder="e.g. Best in city"
-                        aria-label={`Intent ${index + 1}`}
+                        placeholder={copy.intentPlaceholder}
+                        aria-label={`${copy.ariaIntent} ${index + 1}`}
                         disabled={saving}
                         className={FIELD}
                       />
@@ -366,8 +365,8 @@ export function MeasurePanel({
                         onChange={(event) =>
                           updateRow(index, { language: event.target.value.slice(0, 5) })
                         }
-                        placeholder="en"
-                        aria-label={`Language ${index + 1}`}
+                        placeholder={copy.langPlaceholder}
+                        aria-label={`${copy.ariaLanguage} ${index + 1}`}
                         disabled={saving}
                         className={cn(FIELD, "uppercase")}
                       />
@@ -377,10 +376,10 @@ export function MeasurePanel({
                         type="checkbox"
                         checked={row.isBranded}
                         onChange={(event) => updateRow(index, { isBranded: event.target.checked })}
-                        aria-label={`Branded ${index + 1}`}
+                        aria-label={`${copy.ariaBranded} ${index + 1}`}
                         disabled={saving}
                         className="size-3.5 rounded border-input"
-                        title="Asks about you by name — scored separately, never inflates the category score"
+                        title={copy.brandedTitle}
                       />
                     </td>
                     <td className="px-2 py-1.5 text-right">
@@ -388,7 +387,7 @@ export function MeasurePanel({
                         type="button"
                         onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
                         disabled={saving}
-                        aria-label={`Remove question ${index + 1}`}
+                        aria-label={`${copy.ariaRemove} ${index + 1}`}
                         className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-critical disabled:opacity-50"
                       >
                         <Trash2 className="size-3.5" />
@@ -415,7 +414,7 @@ export function MeasurePanel({
               }
             >
               <Plus className="size-3.5" />
-              Add question
+              {copy.addQuestion}
             </Button>
             <input
               ref={fileRef}
@@ -433,23 +432,23 @@ export function MeasurePanel({
               variant="outline"
               disabled={saving}
               onClick={() => fileRef.current?.click()}
-              title="CSV with one question per line; optional columns: intent, language, branded"
+              title={copy.importTitle}
             >
               <FileUp className="size-3.5" />
-              Import CSV
+              {copy.importCsv}
             </Button>
             <p className="text-xs text-muted-foreground">
-              {rows.length} question{rows.length === 1 ? "" : "s"}
+              {rows.length} {questionsWord(rows.length)}
               {invalid > 0 && (
-                <span className="ml-1.5 text-caution">· {invalid} incomplete</span>
+                <span className="ml-1.5 text-caution">{fill(copy.incomplete, { n: invalid })}</span>
               )}
               {!canGenerate && (
-                <span className="ml-1.5">· standard templates (no AI key configured)</span>
+                <span className="ml-1.5">{copy.templates}</span>
               )}
             </p>
           </div>
           <Button size="sm" disabled={saving || generating || rows.length === 0} onClick={save}>
-            {saving ? "Saving…" : `Save ${rows.length} question${rows.length === 1 ? "" : "s"}`}
+            {saving ? copy.saving : fill(copy.saveN, { n: rows.length, questions: questionsWord(rows.length) })}
           </Button>
         </div>
       </Panel>
@@ -502,7 +501,13 @@ export function MeasurePanel({
     router.refresh();
     if (!stopRef.current) {
       toast.success(
-        `Measurement finished: ${state.done} runs, ${state.mentioned} mentioned this venue${state.failed ? `, ${state.failed} failed` : ""} · $${state.costUsd.toFixed(2)}.`,
+        fill(copy.finished, {
+          done: state.done,
+          runs: runsWord(state.done),
+          mentioned: state.mentioned,
+          failedPart: state.failed ? fill(copy.finishedFailed, { n: state.failed }) : "",
+          cost: state.costUsd.toFixed(2),
+        }),
       );
     }
   }
@@ -510,11 +515,9 @@ export function MeasurePanel({
   return (
     <Panel>
       <PanelHeader
-        title="Run a measurement"
+        title={copy.runTitle}
         description={
-          hasKey
-            ? "Each question is asked with web search on, as many times as you set, on the assistant you choose. Results land in the other tabs the moment the loop finishes."
-            : "Needs a measurement engine key (OPENAI_API_KEY or OPENROUTER_API_KEY) on the server. Add it and reload; the battery is ready to go."
+          hasKey ? copy.runDescKey : copy.runDescNoKey
         }
         action={
           <div className="flex items-center gap-2">
@@ -522,7 +525,7 @@ export function MeasurePanel({
             size="sm"
             variant="ghost"
             disabled={running || regrouping}
-            title="Let AI label every question with a customer intent (matcha, specialty coffee, breakfast…), so the per-type views have something to show."
+            title={copy.regroupTitle}
             onClick={() => {
               setRegrouping(true);
               void regroupIntentsAction().then((result) => {
@@ -535,7 +538,7 @@ export function MeasurePanel({
             }}
           >
             <Tags className="size-3.5" />
-            {regrouping ? "Grouping…" : "Regroup intents"}
+            {regrouping ? copy.grouping : copy.regroup}
           </Button>
           <Button
             size="sm"
@@ -554,7 +557,7 @@ export function MeasurePanel({
             }}
           >
             <Pencil className="size-3.5" />
-            Edit questions
+            {copy.editQuestions}
           </Button>
           </div>
         }
@@ -583,7 +586,7 @@ export function MeasurePanel({
                 )}
               >
                 {intent}
-                {branded && " (branded)"}
+                {branded && copy.brandedSuffix}
               </button>
             );
           })}
@@ -591,7 +594,7 @@ export function MeasurePanel({
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Repetitions per question
+            {copy.repetitions}
             <select
               value={reps}
               disabled={running}
@@ -608,7 +611,7 @@ export function MeasurePanel({
 
           {googleAvailable && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              Assistant
+              {copy.assistant}
               <select
                 value={assistant}
                 disabled={running}
@@ -617,19 +620,26 @@ export function MeasurePanel({
               >
                 <option value="chatgpt">ChatGPT</option>
                 <option value="google">Google AI</option>
-                <option value="both">Both</option>
+                <option value="both">{copy.both}</option>
               </select>
             </label>
           )}
 
           <span className="text-xs text-muted-foreground">
-            {selectedPrompts.length} questions × {reps}
-            {asked.length > 1 ? ` × ${asked.length} assistants` : ""} = {totalRuns} runs · ≈ $
-            {estimateUsd.toFixed(2)} · ~{estimateMin} min ·{" "}
+            {fill(copy.estimate, {
+              selected: selectedPrompts.length,
+              questions: questionsWord(selectedPrompts.length),
+              reps,
+              assistants: asked.length > 1 ? fill(copy.estimateAssistants, { n: asked.length }) : "",
+              total: totalRuns,
+              runs: runsWord(totalRuns),
+              cost: estimateUsd.toFixed(2),
+              minutes: estimateMin,
+            })}{" "}
             <span className="text-numeric">
               {runsUsed}/{runsLimit}
             </span>{" "}
-            used this month
+            {copy.usedThisMonth}
           </span>
 
           <div className="ml-auto flex items-center gap-2">
@@ -642,12 +652,12 @@ export function MeasurePanel({
                 }}
               >
                 <Square className="size-3.5" />
-                Stop after current runs
+                {copy.stop}
               </Button>
             ) : (
               <Button size="sm" disabled={!hasKey || willRun === 0} onClick={run}>
                 <Play className="size-3.5" />
-                Run {willRun} executions
+                {fill(copy.runN, { n: willRun, runs: runsWord(willRun) })}
               </Button>
             )}
           </div>
@@ -655,9 +665,7 @@ export function MeasurePanel({
 
         {totalRuns > remaining && (
           <p className="text-xs text-caution">
-            {remaining === 0
-              ? "This month's allowance is used up. It resets on the 1st, or upgrade on the Billing page."
-              : `Only ${remaining} executions left this month — the run stops there. Lower the repetitions or deselect an intent to fit the whole battery.`}
+            {remaining === 0 ? copy.allowanceUsed : fill(copy.onlyLeft, { n: remaining, runs: runsWord(remaining) })}
           </p>
         )}
 
@@ -665,8 +673,8 @@ export function MeasurePanel({
           <div>
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>
-                {progress.done}/{progress.total} done · {progress.mentioned} mentioned this venue
-                {progress.failed > 0 && ` · ${progress.failed} failed`}
+                {fill(copy.progress, { done: progress.done, total: progress.total, mentioned: progress.mentioned })}
+                {progress.failed > 0 && fill(copy.progressFailed, { n: progress.failed })}
                 {progress.costUsd > 0 && ` · $${progress.costUsd.toFixed(2)}`}
               </span>
               <span className="text-numeric">

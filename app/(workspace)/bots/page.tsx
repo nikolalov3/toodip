@@ -4,10 +4,13 @@ import Link from "next/link";
 import { PageHeader } from "@/components/common/surfaces";
 import { Card, ErrorCard, MiniBars, NoSite, QHead, Verdict } from "@/components/stats/blocks";
 import { WebsiteTabs } from "@/components/stats/website-tabs";
-import { formatDate } from "@/lib/format";
+import { fill, formatPanelDate, WORKSPACE_CONTENT } from "@/lib/i18n/workspace-content";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getStatsSnapshot, KEY_BOTS, type BotActivity } from "@/services/stats";
 
-export const metadata: Metadata = { title: "AI crawlers" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: WORKSPACE_CONTENT[await getPanelLang()].bots.metaTitle };
+}
 
 function findBot(activity: BotActivity[], name: string): BotActivity | undefined {
   const needle = name.toLowerCase();
@@ -15,47 +18,50 @@ function findBot(activity: BotActivity[], name: string): BotActivity | undefined
 }
 
 export default async function BotsPage() {
-  const s = await getStatsSnapshot();
-  const period = `Last ${s.days} days`;
+  const [s, lang] = await Promise.all([getStatsSnapshot(), getPanelLang()]);
+  const t = WORKSPACE_CONTENT[lang];
+  const c = t.bots;
+  const period = fill(t.common.lastDays, { days: s.days });
   const verdicts = KEY_BOTS.map(({ bot, assistant }) => {
     const seen = findBot(s.botActivity, bot);
     if (seen && seen.total > 0) return null;
     if (seen?.last) {
-      return `${bot} was last here on ${formatDate(seen.last)}: ${assistant} is working from an older copy of your site.`;
+      return fill(c.lastSeen, { bot, date: formatPanelDate(seen.last, lang), assistant });
     }
-    return `${bot} has not visited in ${s.days} days: ${assistant} cannot read your menu or hours.`;
+    return fill(c.missing, { bot, days: s.days, assistant });
   }).filter((line): line is string => line !== null);
+  const installLink = (
+    <Link href="/install" className="text-brand underline-offset-2 hover:underline">
+      {c.installLink}
+    </Link>
+  );
   return (
     <>
-      <PageHeader title="Website" description="Whether the assistants' crawlers fetch your site: an assistant can only quote pages its crawler has read." />
-      <WebsiteTabs />
-      {s.error && <ErrorCard message={s.error} />}
+      <PageHeader title={t.overview.title} description={c.description} />
+      <WebsiteTabs labels={t.websiteTabs} />
+      {s.error && <ErrorCard message={s.error} copy={t.common.error} />}
       {!s.site ? (
-        s.error ? null : <NoSite />
+        s.error ? null : <NoSite text={t.common.noSite} />
       ) : (
         <>
           <QHead
             step={1}
-            title="Does AI read my site at all?"
+            title={c.q1Title}
             period={period}
-            sub={`The assistants' crawlers that fetched your pages, week by week for ${s.botWeeks} weeks, and what they read.`}
-            hint="Each assistant has its own crawler: GPTBot feeds ChatGPT, PerplexityBot feeds Perplexity, ClaudeBot feeds Claude, Google-Extended feeds Gemini. A crawler that never comes means that assistant has nothing fresh of yours to work with."
+            sub={fill(c.q1Sub, { weeks: s.botWeeks })}
+            hint={c.q1Hint}
+            hintLabel={t.common.hintLabel}
           />
           <Card>
             {s.botActivity.length === 0 ? (
               <p className="py-2 text-[13px] text-muted-foreground">
-                No AI crawler has fetched the site in the last {s.botWeeks} weeks. Crawler visits are counted on your
-                server, not in the browser; the setup is under{" "}
-                <Link href="/install" className="text-brand underline-offset-2 hover:underline">
-                  Install
-                </Link>
-                .
+                {fill(c.noneBefore, { weeks: s.botWeeks })} {installLink}.
               </p>
             ) : (
               <>
                 <p className="mb-2 flex justify-between gap-4 text-[12px] text-muted-foreground">
-                  <span>Crawler, with fetches per week</span>
-                  <span>Fetches in {s.days} days</span>
+                  <span>{c.colCrawler}</span>
+                  <span>{fill(c.colFetches, { days: s.days })}</span>
                 </p>
                 <ul className="divide-y divide-border">
                   {s.botActivity.map((b) => (
@@ -64,12 +70,13 @@ export default async function BotsPage() {
                         <span className="min-w-0 flex-1 truncate font-medium text-foreground" title={b.bot}>
                           {b.bot}
                         </span>
-                        <MiniBars values={b.weeks} label={`${b.bot}: fetches per week, last ${s.botWeeks} weeks`} />
+                        <MiniBars values={b.weeks} label={fill(c.miniLabel, { bot: b.bot, weeks: s.botWeeks })} />
                         <b className="text-numeric min-w-[40px] text-right font-semibold">{b.total}</b>
                       </div>
                       <p className="mt-1 text-muted-foreground">
-                        {b.last ? `Last fetch ${formatDate(b.last)}` : "Last fetch unknown"}
-                        {b.paths.length > 0 && ` · reads ${b.paths.map((p) => `${p.label} (${p.value})`).join(", ")}`}
+                        {b.last ? fill(c.lastFetch, { date: formatPanelDate(b.last, lang) }) : c.lastUnknown}
+                        {b.paths.length > 0 &&
+                          fill(c.reads, { paths: b.paths.map((p) => `${p.label} (${p.value})`).join(", ") })}
                       </p>
                     </li>
                   ))}
@@ -78,10 +85,10 @@ export default async function BotsPage() {
             )}
           </Card>
 
-          <QHead step={2} title="What does that mean for me?" period={period} sub="One line per assistant whose crawler is missing." />
+          <QHead step={2} title={c.q2Title} period={period} sub={c.q2Sub} />
           <Card>
             {verdicts.length === 0 ? (
-              <Verdict tone="positive">Every main crawler has fetched the site in the last {s.days} days. The assistants have a fresh copy to work with.</Verdict>
+              <Verdict tone="positive">{fill(c.allGood, { days: s.days })}</Verdict>
             ) : (
               verdicts.map((line) => (
                 <Verdict key={line} tone="caution">
@@ -90,11 +97,7 @@ export default async function BotsPage() {
               ))
             )}
             <p className="mt-4 text-[13px] text-muted-foreground">
-              Crawlers only show up here once your server reports them. The setup is under{" "}
-              <Link href="/install" className="text-brand underline-offset-2 hover:underline">
-                Install
-              </Link>
-              .
+              {c.footBefore} {installLink}.
             </p>
           </Card>
         </>

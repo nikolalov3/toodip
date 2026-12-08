@@ -111,6 +111,8 @@ export interface ShareDetail {
   dates: string[];
   latestDate: string | null;
   latestLabel: string | null;
+  /** The period key behind latestLabel, so a page can name it in its language. */
+  latestPeriod: string | null;
   latestRuns: number;
   /** How the latest measurement was made; every number here is from that method only. */
   method: string;
@@ -224,6 +226,7 @@ export async function getShareDetail(rivalParam?: string, seriesParam?: string):
     dates: [],
     latestDate: null,
     latestLabel: null,
+    latestPeriod: null,
     latestRuns: 0,
     method: "",
     seriesId: null,
@@ -463,6 +466,7 @@ export async function getShareDetail(rivalParam?: string, seriesParam?: string):
     dates,
     latestDate,
     latestLabel: periodLabel(latestPeriod),
+    latestPeriod,
     latestRuns: runs.length,
     method: methodLabelOf(methodRun),
     seriesId: latest.seriesId,

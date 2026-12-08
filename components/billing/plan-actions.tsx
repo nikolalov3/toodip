@@ -11,21 +11,41 @@ import {
 import { Button } from "@/components/ui/button";
 import type { BillingPlan } from "@/lib/billing";
 
+export interface PlanActionsLabels {
+  currentPlan: string;
+  notConnected: string;
+  openingCheckout: string;
+  choosePlan: string;
+  opening: string;
+  manage: string;
+}
+
+const DEFAULT_LABELS: PlanActionsLabels = {
+  currentPlan: "Current plan",
+  notConnected: "Payments are not connected yet",
+  openingCheckout: "Opening checkout...",
+  choosePlan: "Choose this plan",
+  opening: "Opening...",
+  manage: "Invoices and payment method",
+};
+
 export function UpgradeButton({
   plan,
   current,
   stripeReady,
+  labels = DEFAULT_LABELS,
 }: {
   plan: BillingPlan;
   current: boolean;
   stripeReady: boolean;
+  labels?: PlanActionsLabels;
 }) {
   const [pending, setPending] = useState(false);
 
   if (current) {
     return (
       <Button size="sm" variant="outline" disabled className="w-full">
-        Current plan
+        {labels.currentPlan}
       </Button>
     );
   }
@@ -35,7 +55,7 @@ export function UpgradeButton({
       size="sm"
       className="w-full"
       disabled={pending || !stripeReady}
-      title={stripeReady ? undefined : "Payments are not connected yet"}
+      title={stripeReady ? undefined : labels.notConnected}
       onClick={async () => {
         setPending(true);
         const result = await createCheckoutAction(plan);
@@ -45,12 +65,18 @@ export function UpgradeButton({
       }}
     >
       <ArrowUpRight className="size-3.5" />
-      {pending ? "Opening checkout..." : "Choose this plan"}
+      {pending ? labels.openingCheckout : labels.choosePlan}
     </Button>
   );
 }
 
-export function ManageBillingButton({ stripeReady }: { stripeReady: boolean }) {
+export function ManageBillingButton({
+  stripeReady,
+  labels = DEFAULT_LABELS,
+}: {
+  stripeReady: boolean;
+  labels?: PlanActionsLabels;
+}) {
   const [pending, setPending] = useState(false);
 
   return (
@@ -67,7 +93,7 @@ export function ManageBillingButton({ stripeReady }: { stripeReady: boolean }) {
       }}
     >
       <CreditCard className="size-3.5" />
-      {pending ? "Opening..." : "Invoices and payment method"}
+      {pending ? labels.opening : labels.manage}
     </Button>
   );
 }

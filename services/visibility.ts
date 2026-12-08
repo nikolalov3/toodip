@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 
 import { requireSession } from "@/lib/auth/session";
+import { VISIBILITY_CONTENT, type ActionCopy } from "@/lib/i18n/visibility-content";
 import { isMonday, isoWeekKey, periodContains, periodLabel, periodLastDay, periodShortLabel, periodStart } from "@/lib/periods";
 import { isWeeklyTenant } from "@/lib/weekly-reports";
 import { fetchAll } from "@/lib/supabase/paginate";
@@ -83,8 +84,11 @@ export type ActionKind = "flicker" | "lost" | "guide" | "intent" | "rival_site" 
 /** One thing to do this month, derived from the measurement, with the evidence next to it. */
 export interface ActionItem {
   kind: ActionKind;
+  /** English, for the analyst's facts; a page renders `copy` in its language. */
   title: string;
   why: string;
+  /** The numbers behind the sentence, for VISIBILITY_CONTENT[lang].planItems. */
+  copy: ActionCopy;
   /** Answers this would touch, for ordering and for the owner's sense of scale. */
   affects: number;
   /** The view holding the evidence (a path inside AI Visibility). */
@@ -174,9 +178,9 @@ export interface InterventionRow {
   description: string;
   performedOn: string;
   /** The last comparable measurement finished before the change. */
-  before: { label: string; score: number } | null;
+  before: { period: string; label: string; score: number } | null;
   /** The first comparable measurement started after the change. */
-  after: { label: string; score: number } | null;
+  after: { period: string; label: string; score: number } | null;
 }
 
 /**
@@ -280,7 +284,7 @@ export interface ChangeSummary {
   comparable: boolean;
   previous: { period: string; label: string; categoryRuns: number; ownMentions: number } | null;
   /** The chronologically previous period, when it was measured differently. */
-  otherMethodPrevious: { label: string; method: string } | null;
+  otherMethodPrevious: { period: string; label: string; method: string } | null;
   scoreBefore: number | null;
   /** Percentage points. */
   scoreDelta: number | null;
@@ -1822,7 +1826,7 @@ async function overviewFromLedger(
     changes = {
       comparable: false,
       previous: null,
-      otherMethodPrevious: { label: periodLabel(previousOther.period), method: methodMeta.get(previousOther.key)!.label },
+      otherMethodPrevious: { period: previousOther.period, label: periodLabel(previousOther.period), method: methodMeta.get(previousOther.key)!.label },
       scoreBefore: null,
       scoreDelta: null,
       sovBefore: null,
@@ -1839,25 +1843,33 @@ async function overviewFromLedger(
   }
 
   // ── This month's plan: every action the measurement supports, by answers at stake ─
-  const fmtPct = (rate: number) => `${Math.round(rate * 100)}%`;
+  // The words live in lib/i18n/visibility-content.ts: `copy` carries the numbers
+  // so a page can say them in its language; `title` and `why` stay English for
+  // the analyst's facts (services/analyst.ts).
+  const PLAN_EN = VISIBILITY_CONTENT.en.planItems;
   const candidates: Array<ActionItem & { weight: number }> = [];
+  const add = (copy: ActionCopy, rest: { affects: number; href: string; weight: number }) =>
+    candidates.push({ kind: copy.key, title: PLAN_EN.title(copy), why: PLAN_EN.why(copy), copy, ...rest });
   // Types with answers still to win: absent ones, flickering ones, and big
   // ones only partly won. Already ordered by what is at stake.
   for (const intent of intents.filter((i) => !i.isBranded && i.ownMentions < i.runs && i.priority >= 3).slice(0, 4)) {
     const lead = intent.leader;
-    const read = lead?.sources.length ? `, read from ${lead.sources.map((s) => s.domain).join(", ")}` : "";
-    const verb = intent.status === "none" ? "Get into" : intent.status === "flicker" ? "Hold on to" : "Grow in";
-    const google = intent.demand ? ` People search Google for this ${intent.demand.impressions.toLocaleString("en-GB")} times a month.` : "";
-    candidates.push({
-      kind: "intent",
-      title: `${verb} "${intent.name}" questions`,
-      why: lead
-        ? `${intent.runs} answers; you are named in ${intent.ownMentions}. ${lead.name} is named in ${fmtPct(lead.share)}${read}.${google}`
-        : `${intent.runs} answers; you are named in ${intent.ownMentions} and no rival dominates yet.${google}`,
-      affects: intent.runs - intent.ownMentions,
-      href: "/visibility/questions",
-      weight: (intent.status === "flicker" ? 1.3 : intent.status === "none" ? 1 : 0.8) * (intent.demand ? 1 + Math.min(intent.demand.impressions, 5000) / 1000 : 1),
-    });
+    add(
+      {
+        key: "intent",
+        status: intent.status,
+        name: intent.name,
+        runs: intent.runs,
+        own: intent.ownMentions,
+        leader: lead ? { name: lead.name, share: lead.share, sources: lead.sources.map((s) => s.domain) } : null,
+        demand: intent.demand ? intent.demand.impressions : null,
+      },
+      {
+        affects: intent.runs - intent.ownMentions,
+        href: "/visibility/questions",
+        weight: (intent.status === "flicker" ? 1.3 : intent.status === "none" ? 1 : 0.8) * (intent.demand ? 1 + Math.min(intent.demand.impressions, 5000) / 1000 : 1),
+      },
+    );
   }
   const flickering = intents
     .filter((i) => !i.isBranded)
@@ -1865,69 +1877,40 @@ async function overviewFromLedger(
     .sort((a, b) => b.runs - a.runs || a.text.localeCompare(b.text))
     .slice(0, 3);
   for (const q of flickering) {
-    candidates.push({
-      kind: "flicker",
-      title: `Stabilise "${q.text}"`,
-      why: `Named in ${q.own} of ${q.runs} repetitions. The assistant already considers you; one more page or listing tips it.`,
-      affects: q.runs,
-      href: "/visibility/questions",
-      weight: 1.6,
-    });
+    add({ key: "flicker", text: q.text, own: q.own, runs: q.runs }, { affects: q.runs, href: "/visibility/questions", weight: 1.6 });
   }
   for (const q of (changes?.questionsLost ?? []).slice(0, 2)) {
-    candidates.push({
-      kind: "lost",
-      title: `Recover "${q.text}"`,
-      why: `Named in ${q.before} of ${q.runs} answers last time, ${q.after} now. Check what changed on the pages the assistants read for it.`,
-      affects: q.runs,
-      href: "/visibility/questions",
-      weight: 1.5,
-    });
+    add({ key: "lost", text: q.text, before: q.before, after: q.after, runs: q.runs }, { affects: q.runs, href: "/visibility/questions", weight: 1.5 });
   }
-  const gapTitle = (g: GapSource) =>
-    g.category === "Reddit"
-      ? `Get recommended in the ${g.domain} threads the assistants read`
-      : g.category === "Social"
-        ? `Show up on ${g.domain}`
-        : g.category === "Google"
-          ? "Complete your Google Business Profile"
-          : `Get listed on ${g.domain}`;
   for (const gap of gapSources.filter((g) => !g.ownerRival).slice(0, 2)) {
-    candidates.push({
-      kind: "guide",
-      title: gapTitle(gap),
-      why: `Cited at a rival's item in ${gap.count} answers (${gap.rivals.slice(0, 2).join(", ")}) and never at yours.`,
-      affects: gap.count,
-      href: "/visibility/sources#gaps",
-      weight: 1.3,
-    });
+    add(
+      { key: "guide", category: gap.category, domain: gap.domain, count: gap.count, rivals: gap.rivals.slice(0, 2) },
+      { affects: gap.count, href: "/visibility/sources#gaps", weight: 1.3 },
+    );
   }
   const rivalSites = gapSources.filter((g) => g.ownerRival);
   if (rivalSites.length > 0) {
     const total = rivalSites.reduce((sum, g) => sum + g.count, 0);
-    candidates.push({
-      kind: "rival_site",
-      title: `Match what ${rivalSites.map((g) => g.ownerRival).slice(0, 2).join(" and ")} publish on their own sites`,
-      why: `${rivalSites.map((g) => g.domain).join(", ")} are cited in ${total} answers recommending them. Menu with prices, hours, district and a FAQ are what gets quoted.`,
-      affects: total,
-      href: "/visibility/sources#gaps",
-      weight: 0.9,
-    });
+    add(
+      {
+        key: "rival_site",
+        rivals: rivalSites.map((g) => g.ownerRival as string).slice(0, 2),
+        domains: rivalSites.map((g) => g.domain),
+        total,
+      },
+      { affects: total, href: "/visibility/sources#gaps", weight: 0.9 },
+    );
   }
   if (metrics.citationRate < 0.3) {
-    candidates.push({
-      kind: "citation",
-      title: ownCitedRuns === 0 ? "Make your website a source the assistants can quote" : "Make more of your website quotable",
-      why: `Your site is cited in ${fmtPct(metrics.citationRate)} of answers. Assistants recommend from pages they can read: facts in plain text, not only in images.`,
-      affects: categoryRuns.length - ownCitedRuns,
-      href: "/visibility/sources",
-      weight: 0.8,
-    });
+    add(
+      { key: "citation", never: ownCitedRuns === 0, rate: metrics.citationRate },
+      { affects: categoryRuns.length - ownCitedRuns, href: "/visibility/sources", weight: 0.8 },
+    );
   }
   const actions: ActionItem[] = candidates
     .sort((a, b) => b.affects * b.weight - a.affects * a.weight || a.title.localeCompare(b.title))
     .slice(0, 6)
-    .map((c) => ({ kind: c.kind, title: c.title, why: c.why, affects: c.affects, href: c.href }));
+    .map((c) => ({ kind: c.kind, title: c.title, why: c.why, copy: c.copy, affects: c.affects, href: c.href }));
 
   // ── Interventions with the comparable score before and after each ─────────
   const sameMethodPoints = timeline.filter((point) => point.method.key === currentMethod.key);
@@ -1936,8 +1919,8 @@ async function overviewFromLedger(
     const after = sameMethodPoints.find((point) => point.date > row.performedOn) ?? null;
     return {
       ...row,
-      before: before ? { label: before.label, score: before.score } : null,
-      after: after ? { label: after.label, score: after.score } : null,
+      before: before ? { period: before.period, label: before.label, score: before.score } : null,
+      after: after ? { period: after.period, label: after.label, score: after.score } : null,
     };
   });
 

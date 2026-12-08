@@ -2,16 +2,9 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { Chip, Surface } from "@/components/panel/ui";
+import { VISIBILITY_CONTENT } from "@/lib/i18n/visibility-content";
+import type { PanelLang } from "@/lib/panel-i18n";
 import type { ActionItem, ActionKind } from "@/services/visibility";
-
-const KIND_LABEL: Record<ActionKind, string> = {
-  flicker: "Cheap win",
-  lost: "Recover",
-  guide: "Get listed",
-  intent: "Win the type",
-  rival_site: "Match a rival",
-  citation: "Your site",
-};
 
 const KIND_CLASS: Record<ActionKind, string> = {
   flicker: "bg-positive-soft text-positive",
@@ -38,6 +31,7 @@ export function PlanCard({
   categoryRuns,
   query = "",
   compact,
+  lang,
 }: {
   actions: ActionItem[];
   categoryRuns: number;
@@ -45,18 +39,21 @@ export function PlanCard({
   query?: string;
   /** Without the header and the footer, for a summary. */
   compact?: boolean;
+  lang: PanelLang;
 }) {
+  const t = VISIBILITY_CONTENT[lang].plan;
+  const plan = VISIBILITY_CONTENT[lang].planItems;
   return (
     <Surface className="flex min-w-0 flex-col overflow-hidden">
       {!compact && (
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-5 py-3.5">
-          <p className="text-[15px] font-semibold">The plan</p>
-          <p className="text-[12.5px] text-muted-foreground">from the latest {categoryRuns} answers, most at stake first</p>
+          <p className="text-[15px] font-semibold">{t.title}</p>
+          <p className="text-[12.5px] text-muted-foreground">{t.fromLatest(categoryRuns)}</p>
         </div>
       )}
       {actions.length === 0 ? (
         <p className="px-5 py-5 text-[13.5px] text-muted-foreground">
-          Nothing to chase: every question type names you reliably and your site is cited. Hold the position and read the next report.
+          {t.empty}
         </p>
       ) : (
         <ol className="divide-y divide-border/70">
@@ -67,14 +64,14 @@ export function PlanCard({
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <p className="text-[14.5px] font-semibold leading-snug">{action.title}</p>
-                  <Chip className={KIND_CLASS[action.kind]}>{KIND_LABEL[action.kind]}</Chip>
+                  <p className="text-[14.5px] font-semibold leading-snug">{plan.title(action.copy)}</p>
+                  <Chip className={KIND_CLASS[action.kind]}>{t.kinds[action.kind]}</Chip>
                 </div>
-                <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{action.why}</p>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{plan.why(action.copy)}</p>
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-                  <span className="text-numeric text-muted-foreground">{action.affects} answers at stake</span>
+                  <span className="text-numeric text-muted-foreground">{t.atStake(action.affects)}</span>
                   <Link href={evidenceHref(action.href, query)} className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
-                    Evidence <ArrowRight className="size-3.5" aria-hidden />
+                    {t.evidence} <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
                 </p>
               </div>
@@ -84,7 +81,7 @@ export function PlanCard({
       )}
       {!compact && (
         <p className="mt-auto border-t border-border px-5 py-3 text-[12.5px] text-muted-foreground">
-          Done one? Log it below and the next report shows the score before and after it.
+          {t.footer}
         </p>
       )}
     </Surface>

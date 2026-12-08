@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Hint } from "@/components/stats/hint";
 import { cn } from "@/lib/utils";
+import type { VerdictCopy } from "@/lib/i18n/visibility-content";
 import type { InsightTone } from "@/services/insights";
 import type { Platform } from "@/services/visibility";
 
@@ -122,11 +123,13 @@ const VERDICT: Record<MoveVerdict, { label: string; chip: string; title: string 
 };
 
 /** Whether a movement is real, said in two words. */
-export function VerdictChip({ verdict }: { verdict: MoveVerdict }) {
+/** `copy` carries the label and title in the panel language (VISIBILITY_CONTENT[lang].panel.verdict). */
+export function VerdictChip({ verdict, copy }: { verdict: MoveVerdict; copy?: VerdictCopy }) {
   const v = VERDICT[verdict];
+  const words = copy?.[verdict] ?? v;
   return (
-    <Chip className={v.chip} title={v.title}>
-      {v.label}
+    <Chip className={v.chip} title={words.title}>
+      {words.label}
     </Chip>
   );
 }
@@ -142,18 +145,21 @@ export function RangeBar({
   high,
   color = "var(--brand)",
   className,
+  label,
 }: {
   value: number;
   low: number;
   high: number;
   color?: string;
   className?: string;
+  /** The spoken label in the page language; English when left out. */
+  label?: string;
 }) {
   const clamp = (x: number) => Math.max(0, Math.min(1, x));
   return (
     <span
       role="img"
-      aria-label={`${pct(value)}, plausibly between ${pct(low)} and ${pct(high)}`}
+      aria-label={label ?? `${pct(value)}, plausibly between ${pct(low)} and ${pct(high)}`}
       className={cn("relative block h-2 w-full rounded-full bg-muted", className)}
     >
       <span

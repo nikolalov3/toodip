@@ -1,6 +1,7 @@
 import "server-only";
 
-import { periodPhrase } from "@/lib/periods";
+import { VISIBILITY_CONTENT, type VisibilityContent } from "@/lib/i18n/visibility-content";
+import type { PanelLang } from "@/lib/panel-i18n";
 import { countMovement, detectablePoints, movement, rangeLabel, wilson } from "@/lib/stats-math";
 import { KEY_BOTS, type WeekTraffic } from "@/services/stats";
 import { ASSISTANT_NAME, type IntentStatus, type VisibilityOverview } from "@/services/visibility";
@@ -38,26 +39,14 @@ export interface Insight {
   weight: number;
 }
 
-export const AREA_LABEL: Record<InsightArea, string> = {
-  answers: "AI answers",
-  assistants: "Assistants",
-  questions: "Questions",
-  rivals: "Competitors",
-  sources: "Sources",
-  traffic: "Website",
-  crawlers: "AI crawlers",
-};
+/** The words of every finding, in the panel language (lib/i18n/visibility-content.ts). */
+type Words = VisibilityContent["insights"];
 
 const pct = (rate: number | null | undefined) => `${Math.round((rate ?? 0) * 100)}%`;
-const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const STATUS_WORD: Record<IntentStatus, string> = { none: "absent", flicker: "flickering", present: "present" };
-const dayLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What one assistant's measurement says on its own. */
-function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
+function forAssistant(o: VisibilityOverview, many: boolean, T: Words): Insight[] {
   const out: Insight[] = [];
   const cur = o.current;
   if (!cur) return out;
@@ -72,12 +61,11 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
   const k = o.categoryOwnMentions;
   const rate = o.metrics.brandMentionRate;
   const c = o.changes;
+  const STATUS_WORD: Record<IntentStatus, string> = T.status;
 
   // ── Where the venue stands, and whether that moved ──────────────────────
   if (c?.comparable && c.previous) {
     const prev = c.previous;
-    const inPrev = periodPhrase(prev.period);
-    const sincePrev = periodPhrase(prev.period, "since");
     const verdict = movement(prev.ownMentions, prev.categoryRuns, k, n);
     const delta = c.scoreDelta ?? 0;
     if (verdict === "noise") {
@@ -86,8 +74,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
         area: "answers",
         tone: "neutral",
         weight: 60,
-        title: say(`named in ${pct(rate)} of answers, no real change`),
-        detail: `${pct(c.scoreBefore)} ${inPrev}, ${pct(rate)} now (${signed(delta)} points). Two measurements of an unchanged venue differ this much by chance; with these samples a change counts from about ${detectablePoints(prev.categoryRuns, n, rate)} points.`,
+        title: say(T.scoreNoiseTitle(pct(rate))),
+        detail: T.scoreNoiseDetail(pct(c.scoreBefore), prev, pct(rate), delta, detectablePoints(prev.categoryRuns, n, rate)),
         href: `/visibility${q}`,
       });
     } else {
@@ -96,8 +84,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
         area: "answers",
         tone: verdict === "up" ? "good" : "bad",
         weight: 100,
-        title: say(`named in answers ${verdict === "up" ? "rose" : "fell"} from ${pct(c.scoreBefore)} to ${pct(rate)}`),
-        detail: `${signed(delta)} points ${sincePrev}: ${prev.ownMentions} of ${prev.categoryRuns} answers then, ${k} of ${n} now. More than chance between two measurements explains, so this is a real ${verdict === "up" ? "gain" : "loss"}.`,
+        title: say(T.scoreMovedTitle(verdict === "up", pct(c.scoreBefore), pct(rate))),
+        detail: T.scoreMovedDetail(verdict === "up", delta, prev, prev.ownMentions, prev.categoryRuns, k, n),
         href: `/visibility${q}`,
       });
     }
@@ -107,7 +95,7 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
     for (const move of c.intents.slice(0, 4)) {
       const gained = move.after === "present" || (move.after === "flicker" && move.before === "none");
       const real = movement(move.beforeOwn, move.beforeRuns, move.afterOwn, move.afterRuns) !== "noise";
-      const counts = `${move.beforeOwn} of ${move.beforeRuns} answers ${inPrev}, ${move.afterOwn} of ${move.afterRuns} now`;
+      const counts = T.typeCounts(prev, move.beforeOwn, move.beforeRuns, move.afterOwn, move.afterRuns);
       add(
         real
           ? {
@@ -115,8 +103,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
               area: "questions",
               tone: gained ? "good" : "bad",
               weight: move.after === "none" ? 72 : 70,
-              title: say(`"${move.name}" questions went from ${STATUS_WORD[move.before]} to ${STATUS_WORD[move.after]}`),
-              detail: `Named in ${counts}. More than chance explains, so this is a real ${gained ? "gain" : "loss"} for the type.`,
+              title: say(T.typeRealTitle(move.name, STATUS_WORD[move.before], STATUS_WORD[move.after])),
+              detail: T.typeRealDetail(counts, gained),
               href: `/visibility/questions${q}`,
             }
           : {
@@ -124,8 +112,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
               area: "questions",
               tone: "neutral",
               weight: 32,
-              title: say(`"${move.name}" questions read ${STATUS_WORD[move.after]} now, ${STATUS_WORD[move.before]} before`),
-              detail: `Named in ${counts}. With so few answers the difference is one chance produces; if the next report says the same, it is a finding.`,
+              title: say(T.typeNoiseTitle(move.name, STATUS_WORD[move.before], STATUS_WORD[move.after])),
+              detail: T.typeNoiseDetail(counts),
               href: `/visibility/questions${q}`,
             },
       );
@@ -137,8 +125,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
         area: "questions",
         tone: "bad",
         weight: 40 + Math.min(c.questionsLost.length, 6),
-        title: say(`${plural(c.questionsLost.length, "question")} you were named for no longer name you`),
-        detail: `${c.questionsLost.slice(0, 3).map((row) => `"${row.text}" (${row.before} of ${row.runs} then, ${row.after} now)`).join("; ")}${c.questionsLost.length > 3 ? `; and ${c.questionsLost.length - 3} more` : ""}. A question is asked only a few times, so each is a lead until the next report repeats it.`,
+        title: say(T.lostTitle(c.questionsLost.length)),
+        detail: `${c.questionsLost.slice(0, 3).map((row) => T.lostItem(row.text, row.before, row.runs, row.after)).join("; ")}${c.questionsLost.length > 3 ? T.andMore(c.questionsLost.length - 3) : ""}${T.leadNote}`,
         href: `/visibility/questions${q}`,
       });
     }
@@ -148,8 +136,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
         area: "questions",
         tone: "good",
         weight: 38 + Math.min(c.questionsWon.length, 6),
-        title: say(`${plural(c.questionsWon.length, "question")} name you that did not before`),
-        detail: `${c.questionsWon.slice(0, 3).map((row) => `"${row.text}" (${row.after} of ${row.runs} now)`).join("; ")}${c.questionsWon.length > 3 ? `; and ${c.questionsWon.length - 3} more` : ""}. A question is asked only a few times, so each is a lead until the next report repeats it.`,
+        title: say(T.wonTitle(c.questionsWon.length)),
+        detail: `${c.questionsWon.slice(0, 3).map((row) => T.wonItem(row.text, row.after, row.runs)).join("; ")}${c.questionsWon.length > 3 ? T.andMore(c.questionsWon.length - 3) : ""}${T.leadNote}`,
         href: `/visibility/questions${q}`,
       });
     }
@@ -166,11 +154,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
         area: "rivals",
         tone: verdictRival === "up" ? "watch" : "good",
         weight: verdictRival === "up" ? 52 : 31,
-        title: say(`${rival.name} is named ${verdictRival === "up" ? "more" : "less"} often: ${pct(rival.before)} to ${pct(rival.after)} of answers`),
-        detail:
-          verdictRival === "up"
-            ? `A real rise ${sincePrev}, not chance. Head to head shows the questions they win and the pages the assistant reads for them.`
-            : `A real fall ${sincePrev}. The answers they left are open to whoever the assistant can quote.`,
+        title: say(T.rivalTitle(rival.name, verdictRival === "up", pct(rival.before), pct(rival.after))),
+        detail: verdictRival === "up" ? T.rivalUp(prev) : T.rivalDown(prev),
         href: `/visibility/share${q}&rival=${encodeURIComponent(rival.name)}`,
       });
     }
@@ -184,8 +169,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
         area: "sources",
         tone: "good",
         weight: 33,
-        title: say(`${newBacking.map((s) => s.domain).slice(0, 2).join(" and ")} now ${newBacking.length === 1 ? "backs" : "back"} your mentions`),
-        detail: `Cited at the very items that name you (${newBacking.slice(0, 2).map((s) => `${s.domain} in ${plural(s.count, "answer")}`).join(", ")}), which was not the case ${inPrev}.`,
+        title: say(T.backingTitle(newBacking.map((s) => s.domain).slice(0, 2), newBacking.length)),
+        detail: T.backingDetail(newBacking.slice(0, 2), prev),
         href: `/visibility/sources${q}`,
       });
     }
@@ -195,8 +180,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "answers",
       tone: "neutral",
       weight: 60,
-      title: say(`named in ${pct(rate)} of answers (${k} of ${n})`),
-      detail: `The first measurement made this way, so there is nothing to compare it with yet. With ${n} answers the true rate plausibly lies between ${rangeLabel(wilson(k, n))}; the next report shows whether it moves.`,
+      title: say(T.firstTitle(pct(rate), k, n)),
+      detail: T.firstDetail(n, rangeLabel(wilson(k, n))),
       href: `/visibility${q}`,
     });
   }
@@ -211,16 +196,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "answers",
       tone: onlyWhenSearching ? "watch" : "neutral",
       weight: onlyWhenSearching ? 48 : 20,
-      title: say(
-        aside.named === 0
-          ? `${plural(aside.answers, "answer")} came from memory, without a search, and none named you`
-          : `${plural(aside.answers, "answer")} came from memory, without a search; ${aside.named} named you`,
-      ),
-      detail:
-        `They are kept out of the score, which counts the ${n} answers built on a search, and the same questions were asked again with a search.` +
-        (onlyWhenSearching
-          ? ` It shows where your visibility comes from: ${assistant} names you in ${pct(rate)} of answers when it searches and never from what it already knows, so it rests on the pages search returns today.`
-          : ""),
+      title: say(T.memoryTitle(aside.answers, aside.named)),
+      detail: T.memoryDetail(n) + (onlyWhenSearching ? T.memorySearchOnly(assistant, pct(rate)) : ""),
       href: `/visibility/answers${q}`,
     });
   }
@@ -233,8 +210,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "rivals",
       tone: "good",
       weight: 38,
-      title: say(`you are the venue named most often`),
-      detail: `${pct(rate)} of answers name you; next is ${leader.name} with ${pct(leader.share)}, among ${o.metrics.sovBrands} venues named for the same questions.`,
+      title: say(T.leadTitle),
+      detail: T.leadDetail(pct(rate), leader.name, pct(leader.share), o.metrics.sovBrands),
       href: `/visibility/share${q}`,
     });
   } else if (leader && leader.share - rate >= 0.15) {
@@ -243,10 +220,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "rivals",
       tone: "watch",
       weight: 36,
-      title: say(`${leader.name} leads with ${pct(leader.share)} of answers, you have ${pct(rate)}`),
-      detail: o.metrics.sovRank
-        ? `You rank #${o.metrics.sovRank} of ${o.metrics.sovBrands} venues named for the same questions.`
-        : `No answer names you yet; ${o.metrics.sovBrands} venues are named for the same questions.`,
+      title: say(T.behindTitle(leader.name, pct(leader.share), pct(rate))),
+      detail: o.metrics.sovRank ? T.behindRank(o.metrics.sovRank, o.metrics.sovBrands) : T.behindNone(o.metrics.sovBrands),
       href: `/visibility/share${q}`,
     });
   }
@@ -260,8 +235,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "questions",
       tone: "watch",
       weight: 34,
-      title: say(`never named for ${absent.length} of ${plural(types.length, "question type")}`),
-      detail: `${absent.slice(0, 3).map((i) => `"${i.name}"${i.leader ? ` (${i.leader.name} leads with ${pct(i.leader.share)})` : ""}`).join("; ")}${absent.length > 3 ? `; and ${absent.length - 3} more` : ""}.`,
+      title: say(T.absentTitle(absent.length, types.length)),
+      detail: `${absent.slice(0, 3).map((i) => T.absentItem(i.name, i.leader?.name ?? null, pct(i.leader?.share))).join("; ")}${absent.length > 3 ? T.andMore(absent.length - 3) : ""}.`,
       href: `/visibility/questions${q}`,
     });
   }
@@ -272,8 +247,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "questions",
       tone: "watch",
       weight: 27,
-      title: say(`${plural(flickering.length, "question")} ${flickering.length === 1 ? "names" : "name"} you only some of the time`),
-      detail: `${flickering.slice(0, 2).map((row) => `"${row.text}" (${row.own} of ${row.runs})`).join("; ")}. The assistant already considers you there; these are the cheapest answers to win.`,
+      title: say(T.flickerTitle(flickering.length)),
+      detail: `${flickering.slice(0, 2).map((row) => T.flickerItem(row.text, row.own, row.runs)).join("; ")}${T.flickerNote}`,
       href: `/visibility/questions${q}`,
     });
   }
@@ -285,11 +260,11 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "sources",
       tone: "watch",
       weight: 30,
-      title: say(`your own website is never cited as a source`),
+      title: say(T.citedTitle),
       detail:
         o.ownSources.length > 0
-          ? `Where you are named, the assistant quotes ${o.ownSources.slice(0, 3).map((s) => s.domain).join(", ")} instead. It recommends from pages it can read facts on.`
-          : `It describes you from other people's pages or from memory. It recommends from pages it can read facts on.`,
+          ? T.citedInstead(o.ownSources.slice(0, 3).map((s) => s.domain).join(", "))
+          : T.citedElse,
       href: `/visibility/sources${q}`,
     });
   }
@@ -300,8 +275,8 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
       area: "sources",
       tone: "watch",
       weight: 28,
-      title: say(`${gap.domain} backs your rivals in ${plural(gap.count, "answer")} and never you`),
-      detail: `Cited where ${gap.rivals.slice(0, 2).join(" and ")} ${gap.rivals.length === 1 ? "is" : "are"} recommended. A page the assistant already trusts; being on it is a direct route into those answers.`,
+      title: say(T.gapTitle(gap.domain, gap.count)),
+      detail: T.gapDetail(gap.rivals.slice(0, 2)),
       href: `/visibility/sources${q}`,
     });
   }
@@ -309,7 +284,7 @@ function forAssistant(o: VisibilityOverview, many: boolean): Insight[] {
 }
 
 /** What the assistants of one report say when put side by side. */
-function acrossAssistants(list: VisibilityOverview[]): Insight[] {
+function acrossAssistants(list: VisibilityOverview[], T: Words): Insight[] {
   const out: Insight[] = [];
   const cmp = list[0]?.comparison;
   if (!cmp || cmp.columns.length < 2) return out;
@@ -327,8 +302,8 @@ function acrossAssistants(list: VisibilityOverview[]): Insight[] {
       area: "assistants",
       tone: "neutral",
       weight: 24,
-      title: `${a.assistant} and ${b.assistant} name you about equally often (${pct(a.score)} and ${pct(b.score)})`,
-      detail: `Asked the same questions in the same period. The difference is one chance produces; the assistants still differ type by type.`,
+      title: T.agreeTitle(a.assistant, b.assistant, pct(a.score), pct(b.score)),
+      detail: T.agreeDetail,
       href: "/visibility/assistants",
     });
   } else {
@@ -346,11 +321,11 @@ function acrossAssistants(list: VisibilityOverview[]): Insight[] {
       area: "assistants",
       tone: "watch",
       weight: 82,
-      title: `${high.assistant} names you in ${pct(high.score)} of answers, ${low.assistant} in ${pct(low.score)}`,
+      title: T.splitGapTitle(high.assistant, pct(high.score), low.assistant, pct(low.score)),
       detail:
-        `The same questions in the same period, and the difference is more than chance.` +
+        T.splitGapDetail +
         (drivers.length > 0
-          ? ` It comes mostly from ${drivers.map((row) => `"${row.name}" (${row.hi.own} of ${row.hi.runs} against ${row.lo.own} of ${row.lo.runs})`).join(", ")}.`
+          ? T.drivers(drivers.map((row) => T.driverItem(row.name, row.hi.own, row.hi.runs, row.lo.own, row.lo.runs)))
           : ""),
       href: "/visibility/assistants",
     });
@@ -373,8 +348,8 @@ function acrossAssistants(list: VisibilityOverview[]): Insight[] {
       area: "assistants",
       tone: "watch",
       weight: 47,
-      title: `Only ${only.assistant} names you for "${row.name}"`,
-      detail: `${only.assistant}: ${mine.own} of ${mine.runs} answers. ${other.assistant}: 0 of ${theirs.runs}. What ${other.assistant} reads for this type does not mention you yet.`,
+      title: T.onlyTitle(only.assistant, row.name),
+      detail: T.onlyDetail(only.assistant, mine.own, mine.runs, other.assistant, theirs.runs),
       href: "/visibility/assistants",
     });
   }
@@ -395,11 +370,8 @@ function acrossAssistants(list: VisibilityOverview[]): Insight[] {
       area: "sources",
       tone: "neutral",
       weight: 18,
-      title: `${a.assistant} reads ${readsA.join(", ")}; ${b.assistant} reads ${readsB.join(", ")}`,
-      detail:
-        shared.length > 0
-          ? `${shared.join(" and ")} ${shared.length === 1 ? "feeds" : "feed"} both, so a mention there works twice.`
-          : `No overlap among their most cited sources: each assistant has to be won on the pages it reads.`,
+      title: T.readsTitle(a.assistant, readsA, b.assistant, readsB),
+      detail: shared.length > 0 ? T.readsShared(shared) : T.readsNone,
       href: "/visibility/assistants",
     });
   }
@@ -407,12 +379,12 @@ function acrossAssistants(list: VisibilityOverview[]): Insight[] {
 }
 
 /** What the site's week says. */
-function forTraffic(week: WeekTraffic): Insight[] {
+function forTraffic(week: WeekTraffic, T: Words): Insight[] {
   const out: Insight[] = [];
   if (!week.site || week.error) return out;
   const now = week.current;
   const before = week.previous;
-  const span = `${dayLabel(now.from)} to ${dayLabel(now.to)}`;
+  const span = T.span(now.from, now.to);
   const byAssistant = now.byAssistant.map((item) => `${item.label} ${item.value}`).join(", ");
 
   const visits = countMovement(before.aiVisits, now.aiVisits);
@@ -422,8 +394,8 @@ function forTraffic(week: WeekTraffic): Insight[] {
       area: "traffic",
       tone: "neutral",
       weight: 16,
-      title: `No visits from AI assistants, ${span}`,
-      detail: `None the week before either. Assistants send people when they link the site as a source, so this follows the "own site cited" number.`,
+      title: T.noVisitsTitle(span),
+      detail: T.noVisitsDetail,
       href: "/traffic",
     });
   } else if (visits === "noise") {
@@ -432,8 +404,8 @@ function forTraffic(week: WeekTraffic): Insight[] {
       area: "traffic",
       tone: "neutral",
       weight: 22,
-      title: `Assistants sent ${plural(now.aiVisits, "visit")}, ${span}; ${before.aiVisits} the week before`,
-      detail: `${byAssistant ? `${byAssistant}. ` : ""}At counts this small the difference is ordinary week to week wobble, not a trend.`,
+      title: T.visitsNoiseTitle(now.aiVisits, span, before.aiVisits),
+      detail: T.visitsNoiseDetail(byAssistant),
       href: "/traffic",
     });
   } else {
@@ -442,8 +414,8 @@ function forTraffic(week: WeekTraffic): Insight[] {
       area: "traffic",
       tone: visits === "up" ? "good" : "bad",
       weight: 66,
-      title: `Visits from AI assistants ${visits === "up" ? "rose" : "fell"} from ${before.aiVisits} to ${now.aiVisits}`,
-      detail: `${span} against the week before${byAssistant ? `: ${byAssistant}` : ""}. More than the usual week to week wobble.`,
+      title: T.visitsMovedTitle(visits === "up", before.aiVisits, now.aiVisits),
+      detail: T.visitsMovedDetail(span, byAssistant),
       href: "/traffic",
     });
   }
@@ -454,8 +426,8 @@ function forTraffic(week: WeekTraffic): Insight[] {
       area: "traffic",
       tone: "neutral",
       weight: 13,
-      title: `Assistants send people to ${now.aiLanding.slice(0, 2).map((page) => `${page.label} (${page.value})`).join(" and ")}`,
-      detail: `The pages they link are the pages they quote. Facts on these pages (menu, hours, address) are what visitors arrive expecting.`,
+      title: T.landingTitle(now.aiLanding.slice(0, 2).map((page) => `${page.label} (${page.value})`)),
+      detail: T.landingDetail,
       href: "/traffic",
     });
   }
@@ -465,8 +437,8 @@ function forTraffic(week: WeekTraffic): Insight[] {
       area: "traffic",
       tone: "good",
       weight: 32,
-      title: `${plural(now.aiConversions, "conversion")} by visitors an assistant sent`,
-      detail: `Out of ${now.conversions} on the site, ${span}: ${now.aiVisitors} people arrived from an assistant.`,
+      title: T.conversionsTitle(now.aiConversions),
+      detail: T.conversionsDetail(now.conversions, span, now.aiVisitors),
       href: "/conversions",
     });
   }
@@ -481,8 +453,12 @@ function forTraffic(week: WeekTraffic): Insight[] {
       area: "crawlers",
       tone: "watch",
       weight: 29,
-      title: `${gone.map((g) => g.bot).join(" and ")} did not fetch the site, ${span}`,
-      detail: `${gone.length === 1 ? "It" : "They"} did the week before (${gone.map((g) => `${g.bot} ${hitsBefore.get(g.bot)}`).join(", ")}). ${gone.map((g) => g.assistant).join(" and ")} can only quote pages its crawler has read.`,
+      title: T.crawlersGoneTitle(gone.map((g) => g.bot), span),
+      detail: T.crawlersGoneDetail(
+        gone.length,
+        gone.map((g) => `${g.bot} ${hitsBefore.get(g.bot)}`).join(", "),
+        gone.map((g) => g.assistant),
+      ),
       href: "/bots",
     });
   }
@@ -495,9 +471,12 @@ function forTraffic(week: WeekTraffic): Insight[] {
       weight: crawl === "noise" ? 11 : 21,
       title:
         crawl === "noise"
-          ? `AI crawlers fetched the site ${plural(now.botHits, "time")}, about as often as the week before (${before.botHits})`
-          : `AI crawler visits ${crawl === "up" ? "rose" : "fell"} from ${before.botHits} to ${now.botHits}`,
-      detail: `${now.bots.slice(0, 4).map((bot) => `${bot.label} ${bot.value}`).join(", ") || "None this week"}.${now.botPaths.length > 0 ? ` Most read: ${now.botPaths.slice(0, 2).map((p) => p.label).join(", ")}.` : ""}`,
+          ? T.crawlNoiseTitle(now.botHits, before.botHits)
+          : T.crawlMovedTitle(crawl === "up", before.botHits, now.botHits),
+      detail: T.crawlDetail(
+        now.bots.slice(0, 4).map((bot) => `${bot.label} ${bot.value}`).join(", "),
+        now.botPaths.slice(0, 2).map((p) => p.label).join(", "),
+      ),
       href: "/bots",
     });
   }
@@ -516,7 +495,7 @@ const TRAFFIC_NAME: Partial<Record<VisibilityOverview["platforms"][number]["plat
  * pages it cites. Citing without visits, or visits without citing, each say
  * something the two modules cannot say alone.
  */
-function linkAnswersToVisits(o: VisibilityOverview, week: WeekTraffic, many: boolean): Insight[] {
+function linkAnswersToVisits(o: VisibilityOverview, week: WeekTraffic, many: boolean, T: Words): Insight[] {
   const cur = o.current;
   if (!cur || !week.site || week.error) return [];
   const names = TRAFFIC_NAME[cur.platform];
@@ -524,7 +503,7 @@ function linkAnswersToVisits(o: VisibilityOverview, week: WeekTraffic, many: boo
   const assistant = ASSISTANT_NAME[cur.platform];
   const visits = week.current.byAssistant.filter((item) => names.includes(item.label)).reduce((sum, item) => sum + item.value, 0);
   const cited = o.metrics.citationRate;
-  const span = `${dayLabel(week.current.from)} to ${dayLabel(week.current.to)}`;
+  const span = T.span(week.current.from, week.current.to);
   const base = { id: `link-${cur.seriesId}`, area: "traffic" as const, href: "/traffic" };
   if (cited > 0 && visits === 0) {
     return [
@@ -532,8 +511,8 @@ function linkAnswersToVisits(o: VisibilityOverview, week: WeekTraffic, many: boo
         ...base,
         tone: "watch",
         weight: 27,
-        title: `${assistant} cites your site in ${pct(cited)} of answers and sent no visitors, ${span}`,
-        detail: `People read the answer and do not click through. The page it cites should give a reason to: the menu, a booking link, today's hours.`,
+        title: T.citedNoVisitsTitle(assistant, pct(cited), span),
+        detail: T.citedNoVisitsDetail,
       },
     ];
   }
@@ -543,8 +522,8 @@ function linkAnswersToVisits(o: VisibilityOverview, week: WeekTraffic, many: boo
         ...base,
         tone: "neutral",
         weight: 19,
-        title: `${assistant} sent ${plural(visits, "visit")} without citing your site in any measured answer`,
-        detail: `Those visitors asked it something the question set does not cover, most likely about you by name. The landing pages show what they were after.`,
+        title: T.visitsNoCiteTitle(assistant, visits),
+        detail: T.visitsNoCiteDetail,
       },
     ];
   }
@@ -554,8 +533,8 @@ function linkAnswersToVisits(o: VisibilityOverview, week: WeekTraffic, many: boo
         ...base,
         tone: "good",
         weight: many ? 26 : 23,
-        title: `${assistant} cites your site in ${pct(cited)} of answers and sent ${plural(visits, "visit")}, ${span}`,
-        detail: `Citations are where AI traffic comes from: an assistant links the pages it quotes.`,
+        title: T.bothTitle(assistant, pct(cited), visits, span),
+        detail: T.bothDetail,
       },
     ];
   }
@@ -569,15 +548,16 @@ export interface InsightInput {
   week?: WeekTraffic | null;
 }
 
-/** Every finding the report supports, most important first. */
-export function insightsFor(input: InsightInput): Insight[] {
+/** Every finding the report supports, most important first, in the panel language. */
+export function insightsFor(input: InsightInput, lang: PanelLang = "en"): Insight[] {
+  const T = VISIBILITY_CONTENT[lang].insights;
   const measured = input.assistants.filter((o) => o.hasData && o.current);
   const many = measured.length > 1;
   const all = [
-    ...measured.flatMap((o) => forAssistant(o, many)),
-    ...acrossAssistants(measured),
-    ...(input.week ? forTraffic(input.week) : []),
-    ...(input.week ? measured.flatMap((o) => linkAnswersToVisits(o, input.week!, many)) : []),
+    ...measured.flatMap((o) => forAssistant(o, many, T)),
+    ...acrossAssistants(measured, T),
+    ...(input.week ? forTraffic(input.week, T) : []),
+    ...(input.week ? measured.flatMap((o) => linkAnswersToVisits(o, input.week!, many, T)) : []),
   ];
   // A stable sort: findings of equal weight keep the order of the assistants.
   return all.sort((x, y) => y.weight - x.weight);

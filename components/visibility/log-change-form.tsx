@@ -6,24 +6,26 @@ import { logInterventionAction } from "@/app/actions/visibility";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { LogChangeCopy } from "@/lib/i18n/visibility-content";
 import { cn } from "@/lib/utils";
 
+/** Labels come from the copy, in the panel language. */
 const KINDS = [
-  { value: "record_update", label: "Google Business Profile" },
-  { value: "site_change", label: "Website content or schema" },
-  { value: "guide_entry", label: "Listing in a guide or directory" },
-  { value: "social_post", label: "Instagram or Facebook" },
-  { value: "review_reply", label: "Review replies" },
-  { value: "other", label: "Something else" },
+  { value: "record_update" },
+  { value: "site_change" },
+  { value: "guide_entry" },
+  { value: "social_post" },
+  { value: "review_reply" },
+  { value: "other" },
 ] as const;
 
 const SURFACES = [
-  { value: "google", label: "Google" },
-  { value: "site", label: "Own website" },
-  { value: "instagram", label: "Instagram" },
-  { value: "facebook", label: "Facebook" },
-  { value: "guide", label: "External guide" },
-  { value: "other", label: "Other" },
+  { value: "google" },
+  { value: "site" },
+  { value: "instagram" },
+  { value: "facebook" },
+  { value: "guide" },
+  { value: "other" },
 ] as const;
 
 const DEFAULT_SURFACE: Record<(typeof KINDS)[number]["value"], (typeof SURFACES)[number]["value"]> = {
@@ -42,7 +44,7 @@ const selectClass =
  * A small append-only form for the interventions ledger. Opens inline so the
  * owner logs a change right where the measurements are read.
  */
-export function LogChangeForm() {
+export function LogChangeForm({ copy }: { copy: LogChangeCopy }) {
   const today = new Date().toISOString().slice(0, 10);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<(typeof KINDS)[number]["value"]>("site_change");
@@ -54,7 +56,7 @@ export function LogChangeForm() {
 
   function submit() {
     if (description.trim().length < 3) {
-      setMessage({ ok: false, text: "Describe the change in a few words." });
+      setMessage({ ok: false, text: copy.tooShort });
       return;
     }
     startTransition(async () => {
@@ -71,10 +73,10 @@ export function LogChangeForm() {
     <div className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12.5px] text-muted-foreground">
-          Changed something? Log it with its date and the next measurement reads against it.
+          {copy.intro}
         </p>
         <Button type="button" size="sm" variant={open ? "outline" : "default"} onClick={() => setOpen((v) => !v)}>
-          {open ? "Close" : "Log a change"}
+          {open ? copy.close : copy.open}
         </Button>
       </div>
       {open && (
@@ -86,7 +88,7 @@ export function LogChangeForm() {
           }}
         >
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-            What changed
+            {copy.whatChanged}
             <select
               className={selectClass}
               value={kind}
@@ -98,13 +100,13 @@ export function LogChangeForm() {
             >
               {KINDS.map((k) => (
                 <option key={k.value} value={k.value}>
-                  {k.label}
+                  {copy.kinds[k.value]}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-            Where
+            {copy.where}
             <select
               className={selectClass}
               value={surface}
@@ -112,29 +114,29 @@ export function LogChangeForm() {
             >
               {SURFACES.map((s) => (
                 <option key={s.value} value={s.value}>
-                  {s.label}
+                  {copy.surfaces[s.value]}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-            Date
+            {copy.date}
             <Input type="date" value={performedOn} max={today} onChange={(event) => setPerformedOn(event.target.value)} className="h-8 text-[13px]" />
           </label>
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground sm:col-span-3">
-            Description
+            {copy.description}
             <Textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={2}
               maxLength={500}
-              placeholder="e.g. Added opening hours, menu with prices and a FAQ page to the website"
+              placeholder={copy.placeholder}
               className="text-[13px]"
             />
           </label>
           <div className="flex items-center gap-3 sm:col-span-3">
             <Button type="submit" size="sm" disabled={pending}>
-              {pending ? "Saving…" : "Save"}
+              {pending ? copy.saving : copy.save}
             </Button>
             {message && (
               <p className={cn("text-[12.5px]", message.ok ? "text-positive" : "text-critical")} role="status">
