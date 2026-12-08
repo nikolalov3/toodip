@@ -6,9 +6,12 @@ import { EmptyState, PageHeader, Panel } from "@/components/common/surfaces";
 import { PageTabs } from "@/components/panel/page-tabs";
 import { SeriesSwitcher } from "@/components/panel/series-switcher";
 import { buttonVariants } from "@/components/ui/button";
-import { ProgressStrip, VISIBILITY_TABS } from "@/components/visibility/frame";
+import { ProgressStrip, visibilityTabs } from "@/components/visibility/frame";
+import { TabIntro } from "@/components/visibility/tab-intro";
 import { requireBusinessProfile } from "@/lib/auth/workspace";
 import { PLANS } from "@/lib/billing";
+import { PANEL_DICTS } from "@/lib/panel-i18n";
+import { getPanelLang } from "@/lib/panel-lang";
 import { getBillingSnapshot } from "@/services/billing";
 import { getVisibilityOverview } from "@/services/visibility";
 
@@ -21,15 +24,17 @@ export const maxDuration = 60;
  * below it each answer one question about the same measurement.
  */
 export default async function VisibilityLayout({ children }: { children: ReactNode }) {
-  const [, billing] = await Promise.all([requireBusinessProfile(), getBillingSnapshot()]);
+  const [, billing, lang] = await Promise.all([
+    requireBusinessProfile(),
+    getBillingSnapshot(),
+    getPanelLang(),
+  ]);
+  const dict = PANEL_DICTS[lang];
   const plan = PLANS[billing.effectivePlan];
   const canRead = plan.monthlyRuns > 0 || billing.effectivePlan === "pro";
 
   const header = (
-    <PageHeader
-      title="AI Visibility"
-      description="Whether AI assistants recommend your venue when customers ask, who they name instead, and what to fix so they name you."
-    />
+    <PageHeader title={dict.visibility.title} description={dict.visibility.description} />
   );
 
   if (!canRead) {
@@ -39,12 +44,12 @@ export default async function VisibilityLayout({ children }: { children: ReactNo
         <Panel>
           <EmptyState
             icon={Lock}
-            title="Part of the Visibility plan"
-            description="Measure whether ChatGPT and Google AI recommend this venue, see which sources they cite, and track the score as you fix things."
+            title={dict.visibility.locked.title}
+            description={dict.visibility.locked.description}
           />
           <div className="flex justify-center pb-6">
             <Link href="/billing" className={buttonVariants({ size: "sm" })}>
-              See plans
+              {dict.visibility.locked.cta}
             </Link>
           </div>
         </Panel>
@@ -60,8 +65,9 @@ export default async function VisibilityLayout({ children }: { children: ReactNo
     <>
       {header}
       <Suspense fallback={<div className="mb-6 h-[41px] border-b border-border" />}>
-        <PageTabs tabs={VISIBILITY_TABS} keep={["series", "period"]} label="AI Visibility views" />
+        <PageTabs tabs={visibilityTabs(dict)} keep={["series", "period"]} label="AI Visibility views" />
       </Suspense>
+      <TabIntro intros={dict.visibility.intros} />
       {overview.inProgress && <ProgressStrip progress={overview.inProgress} />}
       <Suspense fallback={null}>
         <SeriesSwitcher series={overview.series} defaultId={overview.current?.seriesId ?? null} />

@@ -4,6 +4,7 @@ import { Menu } from "lucide-react";
 import { useState } from "react";
 
 import { SidebarNav } from "@/components/layout/sidebar";
+import type { PanelLang } from "@/lib/panel-i18n";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,11 +19,13 @@ export function MobileNav({
   isPlatformAdmin,
   hasBusinessProfile,
   siteModules,
+  lang,
 }: {
   workspaceName: string;
   isPlatformAdmin: boolean;
   hasBusinessProfile: boolean;
   siteModules?: string[];
+  lang?: PanelLang;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -44,6 +47,7 @@ export function MobileNav({
             isPlatformAdmin={isPlatformAdmin}
             hasBusinessProfile={hasBusinessProfile}
             siteModules={siteModules}
+            lang={lang}
             onNavigate={() => setOpen(false)}
           />
         </div>

@@ -4,9 +4,11 @@ import type { ReactNode } from "react";
 import { PinMark } from "@/components/brand/logo";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarNav } from "@/components/layout/sidebar";
+import { LanguageToggle } from "@/components/layout/language-toggle";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import type { Session } from "@/lib/auth/session";
+import type { PanelLang } from "@/lib/panel-i18n";
 import type { BusinessProfile } from "@/types/domain";
 
 export function AppShell({
@@ -14,6 +16,7 @@ export function AppShell({
   profile,
   siteDomain,
   siteModules,
+  lang = "en",
   children,
 }: {
   session: Session;
@@ -22,6 +25,8 @@ export function AppShell({
   siteDomain?: string | null;
   /** Optional per-site modules to show in the nav (e.g. the Belmont survey). */
   siteModules?: string[];
+  /** Panel language from the cookie; labels the nav and the toggle. */
+  lang?: PanelLang;
   children: ReactNode;
 }) {
   const location = profile
@@ -47,6 +52,7 @@ export function AppShell({
             isPlatformAdmin={session.isPlatformAdmin}
             hasBusinessProfile={Boolean(profile)}
             siteModules={siteModules}
+            lang={lang}
           />
         </div>
 
@@ -89,6 +95,7 @@ export function AppShell({
               isPlatformAdmin={session.isPlatformAdmin}
               hasBusinessProfile={Boolean(profile)}
               siteModules={siteModules}
+              lang={lang}
             />
           </div>
 
@@ -97,6 +104,7 @@ export function AppShell({
           </Link>
 
           <div className="ml-auto flex items-center gap-2">
+            <LanguageToggle lang={lang} />
             <ThemeToggle />
             <UserMenu
               fullName={session.fullName}

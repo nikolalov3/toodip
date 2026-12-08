@@ -8,10 +8,12 @@ import {
   Eye,
   History,
   Newspaper,
+  SlidersHorizontal,
   UserCog,
   Users,
 } from "lucide-react";
 
+import { PANEL_DICTS, type PanelLang } from "@/lib/panel-i18n";
 import { SURVEY_MODULE } from "@/lib/survey-module"; // survey-module
 
 export interface NavItem {
@@ -22,6 +24,8 @@ export interface NavItem {
   description?: string;
   /** Other paths that belong to this item (its tabs live on their own routes). */
   match?: string[];
+  /** Paths that look like this item's but belong to another one. */
+  exclude?: string[];
   /** Hidden from clients. Only the platform team sees these. */
   platformOnly?: boolean;
   /** About a venue, so pointless until the business profile exists. */
@@ -31,6 +35,8 @@ export interface NavItem {
 }
 
 export interface NavGroup {
+  /** Dictionary key for the group's heading. */
+  key: "measure" | "setup" | "account";
   label: string;
   items: NavItem[];
 }
@@ -50,6 +56,7 @@ export const WEBSITE_TABS = [
  */
 export const navGroups: NavGroup[] = [
   {
+    key: "measure",
     label: "Measure",
     items: [
       {
@@ -66,6 +73,7 @@ export const navGroups: NavGroup[] = [
         icon: Eye,
         status: "live",
         needsBusinessProfile: true,
+        exclude: ["/visibility/setup"],
         description: "Whether AI assistants recommend your venue when customers ask.",
       },
       {
@@ -89,10 +97,22 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    key: "setup",
     label: "Setup",
-    items: [{ href: "/install", label: "Install", icon: Code2, status: "live", needsBusinessProfile: true }],
+    items: [
+      {
+        href: "/visibility/setup",
+        label: "Measurement",
+        icon: SlidersHorizontal,
+        status: "live",
+        needsBusinessProfile: true,
+        description: "The question battery, the schedule, and manual runs.",
+      },
+      { href: "/install", label: "Install", icon: Code2, status: "live", needsBusinessProfile: true },
+    ],
   },
   {
+    key: "account",
     label: "Account",
     items: [
       { href: "/team", label: "Team", icon: Users, status: "live" },
@@ -107,23 +127,34 @@ export function navGroupsFor(options: {
   isPlatformAdmin: boolean;
   hasBusinessProfile: boolean;
   siteModules?: string[];
+  lang?: PanelLang;
 }): NavGroup[] {
+  const dict = PANEL_DICTS[options.lang ?? "en"].nav;
   return navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => {
-        if (item.platformOnly && !options.isPlatformAdmin) return false;
-        if (item.needsBusinessProfile && !options.hasBusinessProfile) return false;
-        if (item.siteModule && !(options.siteModules ?? []).includes(item.siteModule)) return false;
-        return true;
-      }),
+      label: dict.groups[group.key],
+      items: group.items
+        .filter((item) => {
+          if (item.platformOnly && !options.isPlatformAdmin) return false;
+          if (item.needsBusinessProfile && !options.hasBusinessProfile) return false;
+          if (item.siteModule && !(options.siteModules ?? []).includes(item.siteModule)) return false;
+          return true;
+        })
+        .map((item) => {
+          const entry = dict.items[item.href];
+          if (!entry) return item;
+          return { ...item, label: entry.label, description: entry.description ?? item.description };
+        }),
     }))
     .filter((group) => group.items.length > 0);
 }
 
 /** Whether a path belongs to a nav item: its own route, a route under it, or one of its tabs. */
 export function navItemActive(item: NavItem, pathname: string): boolean {
-  return [item.href, ...(item.match ?? [])].some((href) => pathname === href || pathname.startsWith(`${href}/`));
+  const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  if ((item.exclude ?? []).some(matches)) return false;
+  return [item.href, ...(item.match ?? [])].some(matches);
 }
 
 export function findNavItem(pathname: string): NavItem | null {

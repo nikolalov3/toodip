@@ -3,22 +3,28 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import type { PageTab } from "@/components/panel/page-tabs";
+import type { PanelDict } from "@/lib/panel-i18n";
 import { PeriodPicker } from "@/components/panel/period-picker";
 import { AssistantTag, EmptyNote, Surface } from "@/components/panel/ui";
 import { ASSISTANT_NAME, type ReportInProgress, type VisibilityOverview } from "@/services/visibility";
 import type { BusinessProfile } from "@/types/domain";
 
-/** The views of AI Visibility, in the order an owner asks the questions. */
-export const VISIBILITY_TABS: PageTab[] = [
-  { href: "/visibility", label: "Summary", exact: true },
-  { href: "/visibility/assistants", label: "Assistants" },
-  { href: "/visibility/questions", label: "Questions" },
-  { href: "/visibility/share", label: "Competitors" },
-  { href: "/visibility/sources", label: "Sources" },
-  { href: "/visibility/answers", label: "Answers" },
-  { href: "/visibility/actions", label: "Actions" },
-  { href: "/visibility/setup", label: "Setup" },
-];
+/**
+ * The views a client reads, most important first. Raw answers, the assistant
+ * comparison and the measurement setup keep their routes (evidence links and
+ * the sidebar lead there) but are not first-row tabs: the first row is the
+ * reading order, not the sitemap.
+ */
+export function visibilityTabs(dict: PanelDict): PageTab[] {
+  const labels = dict.visibility.tabs;
+  return [
+    { href: "/visibility", label: labels.summary, exact: true },
+    { href: "/visibility/questions", label: labels.questions },
+    { href: "/visibility/share", label: labels.competitors },
+    { href: "/visibility/sources", label: labels.sources },
+    { href: "/visibility/actions", label: labels.actions },
+  ];
+}
 
 /**
  * What the numbers on the page describe: which assistant, measured how, in

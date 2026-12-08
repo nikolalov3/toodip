@@ -5,23 +5,26 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 
 import { navGroupsFor, navItemActive } from "@/lib/nav";
+import type { PanelLang } from "@/lib/panel-i18n";
 import { cn } from "@/lib/utils";
 
 export function SidebarNav({
   isPlatformAdmin,
   hasBusinessProfile,
   siteModules,
+  lang,
   onNavigate,
 }: {
   isPlatformAdmin: boolean;
   hasBusinessProfile: boolean;
   siteModules?: string[];
+  lang?: PanelLang;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const groups = useMemo(
-    () => navGroupsFor({ isPlatformAdmin, hasBusinessProfile, siteModules }),
-    [isPlatformAdmin, hasBusinessProfile, siteModules],
+    () => navGroupsFor({ isPlatformAdmin, hasBusinessProfile, siteModules, lang }),
+    [isPlatformAdmin, hasBusinessProfile, siteModules, lang],
   );
 
   return (
