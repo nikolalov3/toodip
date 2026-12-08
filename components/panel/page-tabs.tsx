@@ -28,8 +28,8 @@ export function PageTabs({ tabs, keep = [], label }: { tabs: PageTab[]; keep?: s
   const query = carried.toString();
 
   return (
-    <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
-      <ul className="flex min-w-max gap-1">
+    <nav aria-label={label} className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <ul className="glass-chip flex w-fit min-w-max gap-0.5 rounded-full p-1">
         {tabs.map((tab) => {
           const active = tab.exact ? pathname === tab.href : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
           return (
@@ -38,11 +38,11 @@ export function PageTabs({ tabs, keep = [], label }: { tabs: PageTab[]; keep?: s
                 href={query ? `${tab.href}?${query}` : tab.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "-mb-px inline-block border-b-2 px-3 py-2.5 text-[13.5px] transition-colors",
-                  "focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "inline-block rounded-full px-3.5 py-1.5 text-[13px] transition-colors",
+                  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active
-                    ? "border-brand font-semibold text-foreground"
-                    : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
+                    ? "bg-background font-semibold text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {tab.label}

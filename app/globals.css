@@ -290,6 +290,75 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Liquid glass surface: translucent fill, blur with a slight saturation lift,
+   a 1px top light inside the border and a soft drop. Symmetric on purpose:
+   state and tone are carried by the whole surface, never by one edge. */
+.glass-panel {
+  border-radius: var(--radius-2xl);
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.55),
+    0 12px 32px -18px oklch(0.2 0.03 258 / 0.28);
+}
+.dark .glass-panel {
+  background: color-mix(in oklab, var(--card) 72%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.07),
+    0 16px 40px -20px oklch(0 0 0 / 0.55);
+}
+
+/* Small glass control: segmented tab bars, chips, toggles. */
+.glass-chip {
+  border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+  background: color-mix(in oklab, var(--card) 65%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.4);
+}
+.dark .glass-chip {
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.06);
+}
+
+/* Soft colour fields behind the panel, so the glass has light to bend.
+   Fixed, faint and non-interactive. */
+.glass-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.glass-ambient::before,
+.glass-ambient::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+}
+.glass-ambient::before {
+  top: -12rem;
+  right: -8%;
+  width: 36rem;
+  height: 26rem;
+  background: color-mix(in oklab, var(--brand) 16%, transparent);
+}
+.glass-ambient::after {
+  bottom: -14rem;
+  left: 4%;
+  width: 34rem;
+  height: 24rem;
+  background: oklch(0.72 0.1 220 / 0.1);
+}
+.dark .glass-ambient::before {
+  background: color-mix(in oklab, var(--brand) 12%, transparent);
+}
+.dark .glass-ambient::after {
+  background: oklch(0.6 0.09 230 / 0.09);
+}
+
 /* Hairline used to separate operational panels without adding weight. */
 @utility rule {
   @apply border-b border-border/70;

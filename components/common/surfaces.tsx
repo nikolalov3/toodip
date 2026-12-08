@@ -11,10 +11,7 @@ export function Panel({
 }: React.ComponentProps<"section">) {
   return (
     <section
-      className={cn(
-        "rounded-xl border border-border/80 bg-card shadow-card",
-        className,
-      )}
+      className={cn("glass-panel", className)}
       {...props}
     >
       {children}
@@ -121,10 +118,7 @@ export function MetricCard({
 }) {
   return (
     <div
-      className={cn(
-        "rounded-xl border border-border/80 bg-card px-4 py-4 shadow-card",
-        className,
-      )}
+      className={cn("glass-panel px-4 py-4", className)}
     >
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-1.5 text-2xl font-semibold tracking-tight text-numeric">

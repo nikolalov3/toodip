@@ -34,7 +34,7 @@ export function pct(rate: number): string {
 
 export function Surface({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <div id={id} className={cn("rounded-xl border border-border/80 bg-card shadow-card", className)}>
+    <div id={id} className={cn("glass-panel", className)}>
       {children}
     </div>
   );

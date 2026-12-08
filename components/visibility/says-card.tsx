@@ -32,8 +32,8 @@ export function SaysCard({
             <ul className="mt-2 flex flex-col gap-3">
               {quotes.map((q) => (
                 <li key={q.prompt}>
-                  <blockquote className="border-l-2 border-brand/50 pl-3 text-[13.5px] leading-relaxed">“{q.text}”</blockquote>
-                  <p className="mt-1 pl-3 text-[12px] text-muted-foreground">asked: {q.prompt}</p>
+                  <blockquote className="glass-chip rounded-xl px-3.5 py-2.5 text-[13.5px] leading-relaxed">“{q.text}”</blockquote>
+                  <p className="mt-1 px-3.5 text-[12px] text-muted-foreground">asked: {q.prompt}</p>
                 </li>
               ))}
             </ul>

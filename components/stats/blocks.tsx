@@ -296,8 +296,8 @@ export function Verdict({
   return (
     <p
       className={cn(
-        "mt-4 border-l-2 pl-3 text-[13px] leading-relaxed text-foreground",
-        tone === "positive" ? "border-positive" : tone === "caution" ? "border-caution" : "border-border",
+        "glass-chip mt-4 rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground",
+        tone === "positive" ? "bg-positive-soft/60" : tone === "caution" ? "bg-caution-soft/60" : "",
       )}
     >
       {children}

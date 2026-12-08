@@ -35,12 +35,13 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+      <div aria-hidden className="glass-ambient" />
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar/70 backdrop-blur-2xl lg:flex">
         <div className="flex h-14 items-center gap-2 px-5">
           <PinMark size={17} className="text-foreground" />
           <span className="text-[15px] font-semibold tracking-tight">toodip</span>
         </div>
-        <div className="mx-3 mb-3 rounded-xl border border-border bg-background px-3.5 py-3">
+        <div className="glass-chip mx-3 mb-3 rounded-xl px-3.5 py-3">
           <p className="truncate text-[14px] font-semibold leading-tight">{session.tenantName}</p>
           <p className="mt-1 truncate text-[12px] leading-tight text-muted-foreground">
             {siteDomain ?? location}
@@ -88,7 +89,7 @@ export function AppShell({
       </aside>
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/50 bg-background/60 px-4 backdrop-blur-xl sm:px-6">
           <div className="lg:hidden">
             <MobileNav
               workspaceName={session.tenantName}
