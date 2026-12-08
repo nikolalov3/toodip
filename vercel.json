@@ -1,14 +1,4 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/measure",
-      "schedule": "0 4 * * *"
-    },
-    {
-      "path": "/api/cron/gsc",
-      "schedule": "30 4 * * *"
-    }
-  ],
   "regions": [
     "dub1"
   ]
