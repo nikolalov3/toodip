@@ -342,14 +342,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         sub={t.findingsSub}
         hint={t.findingsHint}
       />
-      <InsightList insights={insights} copy={panel} limit={8} columns={2} />
+      <InsightList insights={insights} copy={panel} limit={8} />
       {insights.length > 8 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
             {t.moreFindings(insights.length - 8)}
           </summary>
           <div className="mt-3">
-            <InsightList insights={insights.slice(8)} copy={panel} columns={2} />
+            <InsightList insights={insights.slice(8)} copy={panel} />
           </div>
         </details>
       )}

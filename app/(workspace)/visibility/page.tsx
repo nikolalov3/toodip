@@ -186,7 +186,7 @@ export default async function VisibilitySummaryPage({ searchParams }: { searchPa
         }
         className="mt-8"
       />
-      <InsightList insights={insights} copy={panel} limit={4} columns={2} />
+      <InsightList insights={insights} copy={panel} limit={4} />
 
       {(note || isAdmin) && (
         <div className="mt-3">

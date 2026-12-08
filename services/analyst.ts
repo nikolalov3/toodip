@@ -289,6 +289,20 @@ Rules:
 Answer with JSON only, exactly this shape:
 {"headline": "string", "points": [{"text": "string", "facts": ["f1", "f2"]}]}`;
 
+/**
+ * The owner reads the note in their own language. The facts stay English
+ * (they are the panel's internal templates); the model writes from them in
+ * the language the venue's profile declares. Only languages the lint can
+ * follow are listed; anything else falls back to English.
+ */
+function languageRule(primaryLanguage: string | null | undefined): string {
+  if (primaryLanguage === "pl") {
+    return `
+- Write the headline and every point in Polish: plain Polish for a venue owner, no anglicisms, no em dashes. Keep numbers, percentages and names exactly as the facts give them.`;
+  }
+  return "";
+}
+
 function parseNote(content: string): { headline: string; points: AnalystPoint[] } | null {
   const trimmed = content.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
   const start = trimmed.indexOf("{");
@@ -412,6 +426,7 @@ export interface WriteNoteResult {
 async function wordNote(
   facts: Fact[],
   venueName: string,
+  primaryLanguage?: string | null,
 ): Promise<{ headline: string; points: AnalystPoint[]; model: string; costUsd: number | null }> {
   let cost = 0;
   let asked = false;
@@ -426,7 +441,7 @@ async function wordNote(
         max_tokens: 5000,
         reasoning: { effort: "low" },
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: SYSTEM_PROMPT + languageRule(primaryLanguage) },
           { role: "user", content: `Venue: ${venueName}.\n\nFacts:\n${facts.map((f) => `${f.id}. ${f.text}`).join("\n")}` },
         ],
       });
@@ -471,7 +486,7 @@ export async function writeAnalystNote(
 ): Promise<WriteNoteResult> {
   const [gsc, profile] = await Promise.all([
     loadGscSnapshot(supabase, tenantId, gscConfigured()),
-    supabase.from("business_profiles").select("name").eq("tenant_id", tenantId).maybeSingle(),
+    supabase.from("business_profiles").select("name, primary_language").eq("tenant_id", tenantId).maybeSingle(),
   ]);
   const overview = await loadVisibilityOverview(supabase, tenantId, {
     demand: gsc.connected ? gsc.demand : undefined,
@@ -479,7 +494,8 @@ export async function writeAnalystNote(
   });
   if (overview.error) return { ok: false, message: `Could not read the measurements: ${overview.error}` };
   if (!overview.hasData || !overview.current) return { ok: false, message: "No measurement to write about yet." };
-  const venueName = (profile.data as { name: string } | null)?.name ?? "the venue";
+  const profileRow = profile.data as { name: string; primary_language: string | null } | null;
+  const venueName = profileRow?.name ?? "the venue";
 
   // A weekly report closes a week: its note reads that week's traffic too.
   const week =
@@ -513,7 +529,7 @@ export async function writeAnalystNote(
     }
   }
 
-  const worded = await wordNote(facts, venueName);
+  const worded = await wordNote(facts, venueName, profileRow?.primary_language);
 
   const inserted = await supabase
     .from("analyses")

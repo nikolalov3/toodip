@@ -299,7 +299,6 @@ export function MeasurePanel({
               </select>
             </label>
             <Button
-              size="sm"
               variant="outline"
               disabled={generating || saving}
               onClick={generate}

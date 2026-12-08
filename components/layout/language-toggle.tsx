@@ -24,7 +24,7 @@ export function LanguageToggle({ lang }: { lang: PanelLang }) {
     <div
       role="group"
       aria-label={PANEL_DICTS[lang].languageSwitch.label}
-      className="flex items-center rounded-md border border-border p-0.5"
+      className="glass-chip flex h-8 items-center rounded-md p-0.5"
     >
       {(["en", "pl"] as const).map((code) => (
         <button
@@ -34,7 +34,7 @@ export function LanguageToggle({ lang }: { lang: PanelLang }) {
           aria-pressed={lang === code}
           disabled={pending}
           className={cn(
-            "rounded-[5px] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide transition-colors",
+            "flex h-full items-center rounded-[5px] px-2 text-[11px] font-semibold uppercase tracking-wide transition-colors",
             lang === code
               ? "bg-brand-soft text-foreground"
               : "text-muted-foreground hover:text-foreground",

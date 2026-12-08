@@ -26,7 +26,7 @@ export function ThemeToggle() {
 
   return (
     <div
-      className="inline-flex items-center rounded-md border border-border bg-card p-0.5"
+      className="glass-chip inline-flex h-8 items-center rounded-md p-0.5"
       role="radiogroup"
       aria-label="Colour theme"
     >
@@ -42,7 +42,7 @@ export function ThemeToggle() {
             aria-label={option.label}
             onClick={() => setTheme(option.value)}
             className={cn(
-              "inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors",
+              "inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-muted-foreground transition-colors",
               "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               active && "bg-accent text-foreground",
             )}

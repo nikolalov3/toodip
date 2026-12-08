@@ -114,7 +114,7 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
           {insights.length > 0 && (
             <>
               <SectionHead title={t.differently} sub={t.differentlySub} className="mt-8" />
-              <InsightList insights={insights} copy={panel} columns={2} />
+              <InsightList insights={insights} copy={panel} />
             </>
           )}
 
