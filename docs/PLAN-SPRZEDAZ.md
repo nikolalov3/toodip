@@ -63,6 +63,82 @@ i historia za paywallem. Koszt haczyka to kilkanaście centów na klienta.
   przeniesione z trybu agencyjnego albo zostawione jak są.
 - Dopiero potem reklama i szersza sprzedaż.
 
+## Stan na wieczór 8 grudnia
+
+- Krok 0: ZROBIONY. Crony wyłączone, konto Bruka działa, panel przeszedł
+  wielką przebudowę (PL/EN w całości, liquid glass, ustalenia jako rozwijana
+  lista, notka analityka pisana w języku lokalu). Wisząca decyzja: raport
+  Belmonta (17 ze 136 odpowiedzi).
+- Krok 1 (klucz + twardy budżet): CZEKA NA KLUCZ od Mikołaja. Bramka
+  kosztowa do napisania, dopiero potem wracają crony.
+- Krok 2 (test ścieżki na Bruku): W TOKU, w dużej części zaliczony przy
+  przebudowie. Nieprzetestowany pozostaje pomiar ręczny (brak kredytów
+  OpenRouter) i pełny cykl raportu.
+- Krok 3 (asystent promptów): generator w panelu DZIAŁA po polsku
+  i angielsku. Do zrobienia: przepisanie tekstów kreatora onboardingu,
+  bo opisuje wycofany produkt od opinii.
+- Krok 4 (darmowy mini pomiar): NIEZACZĘTY.
+- Krok 5 (Stripe): kod i cennik są pod nowy produkt (Visibility 199 euro,
+  Unlimited 299 euro), ale checkout nie był przetestowany na produkcji
+  end to end; stare plany Starter i Pro trzeba schować przed nowymi
+  kupującymi.
+- Krok 6 (zabezpieczenia rejestracji): NIEZACZĘTE.
+- Krok 7 (otwarcie): strona główna to nadal lista oczekujących, decyzja
+  przed nami.
+
+Najkrótsza droga do pierwszej sprzedaży: klucz z limitem, bramka kosztowa,
+jeden pełny pomiar testowy na Bruku, test checkoutu, przepisany onboarding,
+captcha. Realnie tydzień, półtora.
+
+## Czym wygrywamy z rynkiem (Profound, Peec, Otterly i podobni)
+
+Co już mamy, a czego konkurencja w segmencie lokali nie ma:
+
+1. **Dowody zamiast deklaracji.** Każda liczba prowadzi do zapisanej
+   odpowiedzi asystenta. Werdykty liczone regułami z progiem przypadku,
+   model tylko redaguje. Duzi grają wykresami bez mianownika.
+2. **Pętla zmiana-skutek.** Dziennik zmian i następny raport mówiący, czy
+   zadziałało. To jest produkt dla właściciela, nie dashboard dla analityka.
+3. **Język i rynek.** Panel i raporty po polsku, cena na kieszeń lokalu,
+   nie enterprise za 500 dolarów.
+
+Co dodać, żeby przewaga była bezdyskusyjna (kolejność wdrażania):
+
+1. Generator treści pod przegrywane typy pytań (wiemy co i skąd AI czyta,
+   piszemy gotowy tekst na stronę klienta).
+2. Mail po raporcie i alert przy realnym spadku.
+3. Perplexity jako trzeci silnik.
+4. Raport PDF, także white label dla agencji.
+5. Benchmark miasta z własnych danych.
+6. Publiczny mini skan na stronie jako magnes na leady.
+
+## Horyzont pół roku: na co się przygotować
+
+Zakłady o to, dokąd idzie rynek, i co pod to budować zawczasu:
+
+1. **Asystenci zaczną rezerwować, nie tylko polecać.** Agentic commerce
+   rośnie z każdym kwartałem. Mamy już projekt panelu rezerwacji
+   bookowalnego przez AI; toodip powinien mierzyć nie tylko "czy AI mnie
+   poleca", ale "czy AI może u mnie zarezerwować" i to naprawiać. To jest
+   naturalny upsell i nikt tego nie składa w jeden produkt.
+2. **Wizytówki w ChatGPT wyjdą poza USA.** Weryfikacja witryny już działa
+   w Polsce. Moduł: podłącz i monitoruj profil w hubie ChatGPT z poziomu
+   toodip, z miesięcznym zrzutem statystyk.
+3. **Google AI Mode wejdzie szerzej do Europy.** Nasz pomiar Google AI
+   przez Gemini z wyszukiwaniem jest na to gotowy; trzymać metodę w ryzach
+   i dodać AI Mode jako osobną serię, gdy będzie mierzalny.
+4. **Odpowiedzi będą personalizowane.** Pomiar z person (turysta po
+   angielsku, mieszkaniec po polsku, "z dzieckiem", "z psem") zamiast
+   jednego neutralnego pytającego. Mamy już języki w baterii, persony to
+   następny krok tej samej mechaniki.
+5. **Indeksy dla AI (typu Exa) staną się kanałem.** Już dziś widzimy exa.ai
+   w cytowaniach. Usługa "wpisz mnie do indeksów, z których czyta AI"
+   jako produkt obok pomiaru.
+6. **Skala operacyjna.** Przy stu klientach: kolejka pomiarów już jest,
+   dojdzie potrzeba SLA, panelu agencyjnego multi klient, API i webhooków
+   oraz drugiej osoby do obsługi. Planować przy pierwszych dwudziestu
+   płacących.
+
 ## Kolejność skrócona
 
 Klucz z limitem → test na Bruku → asystent promptów → darmowy mini pomiar →
